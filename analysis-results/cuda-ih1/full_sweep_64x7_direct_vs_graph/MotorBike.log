@@ -1,0 +1,14 @@
+schedule nCells=352253 nLevels=49 nonEmptyLevels=49 rowsPerLevelMin=1 mean=7188.836735 median=343.000000 p10=28.000000 p90=34489.000000 p95=45702.000000 max=50141 rowsLt32=5 rowsLt32Pct=10.204082 rowsLt128=18 rowsLt128Pct=36.734694 rowsLt256=23 rowsLt256Pct=46.938776 rowsLt1024=30 rowsLt1024Pct=61.224490
+correctness variant=direct sweeps=1 maxAbsDiff=0.00000000000000033 maxRelDiff=0.00000000000000033 bitwise=NO
+correctness variant=direct sweeps=64 maxAbsDiff=0.00000000000000067 maxRelDiff=0.00000000000000065 bitwise=NO
+correctness variant=graph sweeps=1 maxAbsDiff=0.00000000000000033 maxRelDiff=0.00000000000000033 bitwise=NO
+correctness variant=graph sweeps=64 maxAbsDiff=0.00000000000000067 maxRelDiff=0.00000000000000065 bitwise=NO
+device=NVIDIA GeForce RTX 3070 Ti
+mesh="/home/dmishura/uGS/WavefrontGaussSeidel/analysis-results/face-structural/source/MotorBike/polyMesh" cells=352253 internalFaces=1053964 levels=49 permutationHash=0x79d41d95306cc75d
+meshAndMatrixMs=23.323562CPU_IH1_scheduleBuildMs=35.480158sourceBuildMs=10.948461 deviceAllocationMs=149.210754 scheduleH2DMs=3.486216 sourceH2DMs=0.339485 graphBuildInstantiateMs=0.464638
+metric=per_sweep sweepsPerSample=64 repetitions=7 threadsPerBlock=128 randomSeed=3235516980
+direct CUDA_event_sequence_median_ms_per_sweep=0.856240 CV_percent=33.767285 launch_plus_kernel_wall_median_ms_per_sweep=0.860558 wall_CV_percent=33.689035 H2D_psi_median_ms_per_call=0.260845 D2H_psi_median_ms_per_call=0.386849 GPU_steady_total_median_ms_per_call=55.730916 GPU_cold_total_median_ms_per_call=209.232009
+graph CUDA_event_sequence_median_ms_per_sweep=0.325968 CV_percent=0.966336 launch_plus_kernel_wall_median_ms_per_sweep=0.328669 wall_CV_percent=0.962969 H2D_psi_median_ms_per_call=0.244561 D2H_psi_median_ms_per_call=0.404744 GPU_steady_total_median_ms_per_call=21.656495 GPU_cold_total_median_ms_per_call=175.157588
+graph_direct_event_speedup=2.626761 graph_direct_wall_speedup=2.618311
+CPU_IH1_median_ms_per_sweep=3.137206 CV_percent=1.748721
+graphBuildInstantiateMs=0.464638 rawSamples="/home/dmishura/uGS/WavefrontGaussSeidel/analysis-results/cuda-ih1/full_sweep_64x7_direct_vs_graph/MotorBike_samples.csv"

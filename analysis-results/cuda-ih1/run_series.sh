@@ -4,7 +4,7 @@ set -euo pipefail
 WFGS_ROOT="${WFGS_ROOT:-/home/dmishura/uGS/WavefrontGaussSeidel}"
 MESH_ROOT="${MESH_ROOT:-/tmp/cuda-meshes}"
 BENCH="${CUDA_IH1_BENCH:-/tmp/wfgs-cuda-build/cuda_ih1_bench}"
-OUT_DIR="${OUT_DIR:-$WFGS_ROOT/analysis-results/cuda-ih1/full_sweep_64x7}"
+OUT_DIR="${OUT_DIR:-$WFGS_ROOT/analysis-results/cuda-ih1/full_sweep_64x7_direct_vs_graph}"
 
 mkdir -p "$OUT_DIR"
 meshes=(

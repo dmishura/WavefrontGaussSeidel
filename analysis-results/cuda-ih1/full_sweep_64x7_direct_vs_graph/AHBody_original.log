@@ -1,0 +1,14 @@
+schedule nCells=2845652 nLevels=38 nonEmptyLevels=38 rowsPerLevelMin=2 mean=74885.578947 median=3978.500000 p10=19.000000 p90=330741.000000 p95=551756.000000 max=565098 rowsLt32=8 rowsLt32Pct=21.052632 rowsLt128=10 rowsLt128Pct=26.315789 rowsLt256=11 rowsLt256Pct=28.947368 rowsLt1024=14 rowsLt1024Pct=36.842105
+correctness variant=direct sweeps=1 maxAbsDiff=0.00000000000000044 maxRelDiff=0.00000000000000044 bitwise=NO
+correctness variant=direct sweeps=64 maxAbsDiff=0.00000000000000089 maxRelDiff=0.00000000000000074 bitwise=NO
+correctness variant=graph sweeps=1 maxAbsDiff=0.00000000000000044 maxRelDiff=0.00000000000000044 bitwise=NO
+correctness variant=graph sweeps=64 maxAbsDiff=0.00000000000000089 maxRelDiff=0.00000000000000074 bitwise=NO
+device=NVIDIA GeForce RTX 3070 Ti
+mesh="/tmp/cuda-meshes/AHBody_original/polyMesh" cells=2845652 internalFaces=8592613 levels=38 permutationHash=0x95e5d0ca5750a9b1
+meshAndMatrixMs=1476.181395CPU_IH1_scheduleBuildMs=370.511695sourceBuildMs=88.725688 deviceAllocationMs=156.525264 scheduleH2DMs=31.588578 sourceH2DMs=2.283181 graphBuildInstantiateMs=0.695274
+metric=per_sweep sweepsPerSample=64 repetitions=7 threadsPerBlock=128 randomSeed=3235516980
+direct CUDA_event_sequence_median_ms_per_sweep=1.921359 CV_percent=0.555666 launch_plus_kernel_wall_median_ms_per_sweep=1.935731 wall_CV_percent=0.551550 H2D_psi_median_ms_per_call=2.869847 D2H_psi_median_ms_per_call=2.545609 GPU_steady_total_median_ms_per_call=129.150892 GPU_cold_total_median_ms_per_call=320.243189
+graph CUDA_event_sequence_median_ms_per_sweep=1.772624 CV_percent=0.376903 launch_plus_kernel_wall_median_ms_per_sweep=1.787715 wall_CV_percent=0.390881 H2D_psi_median_ms_per_call=2.521349 D2H_psi_median_ms_per_call=3.424975 GPU_steady_total_median_ms_per_call=120.764483 GPU_cold_total_median_ms_per_call=311.856780
+graph_direct_event_speedup=1.083907 graph_direct_wall_speedup=1.082796
+CPU_IH1_median_ms_per_sweep=35.882111 CV_percent=2.019291
+graphBuildInstantiateMs=0.695274 rawSamples="/home/dmishura/uGS/WavefrontGaussSeidel/analysis-results/cuda-ih1/full_sweep_64x7_direct_vs_graph/AHBody_original_samples.csv"

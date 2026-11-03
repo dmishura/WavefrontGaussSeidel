@@ -1,0 +1,14 @@
+schedule nCells=3095547 nLevels=498 nonEmptyLevels=498 rowsPerLevelMin=1 mean=6215.957831 median=7860.000000 p10=868.000000 p90=7917.000000 p95=7917.000000 max=7917 rowsLt32=9 rowsLt32Pct=1.807229 rowsLt128=20 rowsLt128Pct=4.016064 rowsLt256=27 rowsLt256Pct=5.421687 rowsLt1024=54 rowsLt1024Pct=10.843373
+correctness variant=direct sweeps=1 maxAbsDiff=0.00000000000000022 maxRelDiff=0.00000000000000022 bitwise=NO
+correctness variant=direct sweeps=64 maxAbsDiff=0.00000000000000089 maxRelDiff=0.00000000000000075 bitwise=NO
+correctness variant=graph sweeps=1 maxAbsDiff=0.00000000000000022 maxRelDiff=0.00000000000000022 bitwise=NO
+correctness variant=graph sweeps=64 maxAbsDiff=0.00000000000000089 maxRelDiff=0.00000000000000075 bitwise=NO
+device=NVIDIA GeForce RTX 3070 Ti
+mesh="/tmp/cuda-meshes/ConicalDiffuser_original/polyMesh" cells=3095547 internalFaces=9256046 levels=498 permutationHash=0x7d32f80d44edd2d8
+meshAndMatrixMs=1458.417246CPU_IH1_scheduleBuildMs=437.093495sourceBuildMs=82.458699 deviceAllocationMs=128.506719 scheduleH2DMs=38.619543 sourceH2DMs=3.454209 graphBuildInstantiateMs=2.793807
+metric=per_sweep sweepsPerSample=64 repetitions=7 threadsPerBlock=128 randomSeed=3235516980
+direct CUDA_event_sequence_median_ms_per_sweep=8.388128 CV_percent=20.088212 launch_plus_kernel_wall_median_ms_per_sweep=8.273395 wall_CV_percent=19.936760 H2D_psi_median_ms_per_call=2.558042 D2H_psi_median_ms_per_call=2.895100 GPU_steady_total_median_ms_per_call=535.000612 GPU_cold_total_median_ms_per_call=708.374890
+graph CUDA_event_sequence_median_ms_per_sweep=2.250672 CV_percent=0.247735 launch_plus_kernel_wall_median_ms_per_sweep=2.227194 wall_CV_percent=0.353620 H2D_psi_median_ms_per_call=2.313149 D2H_psi_median_ms_per_call=2.759969 GPU_steady_total_median_ms_per_call=147.384449 GPU_cold_total_median_ms_per_call=320.758727
+graph_direct_event_speedup=3.726944 graph_direct_wall_speedup=3.714717
+CPU_IH1_median_ms_per_sweep=35.083154 CV_percent=1.075174
+graphBuildInstantiateMs=2.793807 rawSamples="/home/dmishura/uGS/WavefrontGaussSeidel/analysis-results/cuda-ih1/full_sweep_64x7_direct_vs_graph/ConicalDiffuser_original_samples.csv"

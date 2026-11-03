@@ -5,6 +5,7 @@
 #include "WavefrontGaussSeidel.H"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -14,6 +15,7 @@
 #include <iomanip>
 #include <iostream>
 #include <numeric>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -23,7 +25,7 @@ namespace
 struct Options
 {
     std::filesystem::path mesh;
-    std::filesystem::path csv = "analysis-results/cuda-ih1/cuda_ih1_samples.csv";
+    std::filesystem::path csv = "analysis-results/cuda-ih1/full_sweep_64x7_direct_vs_graph/cuda_ih1_samples.csv";
     int sweeps = 64;
     int repetitions = 7;
     int warmups = 2;
@@ -104,6 +106,13 @@ double median(std::vector<double> values)
     return n & 1 ? values[n/2] : (values[n/2 - 1] + values[n/2])*0.5;
 }
 
+double percentile(const std::vector<int>& sortedValues, const double p)
+{
+    const std::size_t rank = static_cast<std::size_t>
+        (std::ceil(p*sortedValues.size()));
+    return sortedValues[std::max<std::size_t>(1, rank) - 1];
+}
+
 double cvPercent(const std::vector<double>& values)
 {
     const double mean = std::accumulate(values.begin(), values.end(), 0.0)/values.size();
@@ -127,12 +136,67 @@ void require(bool condition, const std::string& message)
 struct Sample
 {
     int index;
+    std::string variant;
+    std::string order;
     double deviceMs;
     double launchWallMs;
     double psiUploadMs;
     double resultDownloadMs;
-    double cpuMs;
+    double cpuMs = 0;
 };
+
+struct Path
+{
+    const char* name;
+    bool graph;
+};
+
+void printScheduleDiagnostics
+(
+    const smootherTest::WavefrontSchedule& schedule,
+    const std::size_t nCells
+)
+{
+    std::vector<int> widths;
+    widths.reserve(schedule.levelStarts.size() - 1);
+    for (std::size_t level=0; level + 1<schedule.levelStarts.size(); ++level)
+    {
+        const int rows = schedule.levelStarts[level + 1] - schedule.levelStarts[level];
+        if (rows) widths.push_back(rows);
+    }
+    require(!widths.empty(), "IH1 schedule has no non-empty wavefront levels");
+    std::sort(widths.begin(), widths.end());
+    const int minimum = widths.front();
+    const int maximum = widths.back();
+    const double mean = double(nCells)/widths.size();
+    const double med = widths.size()%2
+        ? widths[widths.size()/2]
+        : (double(widths[widths.size()/2 - 1]) + widths[widths.size()/2])*0.5;
+
+    std::cout << std::fixed << std::setprecision(6)
+        << "schedule nCells=" << nCells
+        << " nLevels=" << schedule.levelStarts.size() - 1
+        << " nonEmptyLevels=" << widths.size()
+        << " rowsPerLevelMin=" << minimum
+        << " mean=" << mean
+        << " median=" << med
+        << " p10=" << percentile(widths, 0.10)
+        << " p90=" << percentile(widths, 0.90)
+        << " p95=" << percentile(widths, 0.95)
+        << " max=" << maximum;
+    for (const int threshold : {32, 128, 256, 1024})
+    {
+        const std::size_t count = std::count_if
+        (
+            widths.begin(), widths.end(),
+            [threshold](const int rows) { return rows < threshold; }
+        );
+        std::cout << " rowsLt" << threshold << "=" << count
+            << " rowsLt" << threshold << "Pct="
+            << 100.0*count/widths.size();
+    }
+    std::cout << '\n';
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -196,96 +260,122 @@ try
     const auto sourceUploadBegin = std::chrono::steady_clock::now();
     smootherTest::cudaIH1::uploadSource(device, source.data());
     const double sourceUploadMs = elapsedMs(sourceUploadBegin);
+    const double graphBuildMs = smootherTest::cudaIH1::buildOneSweepGraph
+        (device, options.threadsPerBlock);
 
-    const auto validateSweeps = [&](const int count)
+    printScheduleDiagnostics(schedule, mesh.nCells);
+
+    const auto validateSweeps = [&](const int count, const Path& path)
     {
         Foam::scalarField cpu = initialPsi;
         smootherTest::serialGatherSmooth(cpu, source, schedule, count);
         smootherTest::cudaIH1::uploadPsi(device, initialPsi.data());
-        smootherTest::cudaIH1::runSweeps(device, count, options.threadsPerBlock);
+        smootherTest::cudaIH1::runSweeps
+            (device, count, options.threadsPerBlock, path.graph);
         Foam::scalarField gpu(mesh.nCells);
         smootherTest::cudaIH1::downloadPsi(device, gpu.data());
         const double absDiff = maxAbsDifference(cpu, gpu);
         const double relDiff = maxRelativeDifference(cpu, gpu);
-        std::cout << "correctness sweeps=" << count
+        std::cout << "correctness variant=" << path.name << " sweeps=" << count
             << " maxAbsDiff=" << std::setprecision(17) << absDiff
             << " maxRelDiff=" << relDiff
             << " bitwise=" << (absDiff == 0.0 ? "PASS" : "NO") << '\n';
         require(std::isfinite(absDiff) && absDiff <= 1e-12,
-            "CUDA IH1 differs from CPU IH1 by more than 1e-12");
+            std::string("CUDA IH1 ") + path.name
+                + " differs from CPU IH1 by more than 1e-12");
     };
-    validateSweeps(1);
-    if (options.sweeps != 1) validateSweeps(options.sweeps);
+    const std::array<Path, 2> paths{{{"direct", false}, {"graph", true}}};
+    for (const Path& path : paths)
+    {
+        validateSweeps(1, path);
+        if (options.sweeps != 1) validateSweeps(options.sweeps, path);
+    }
 
     std::vector<Sample> samples;
     Foam::scalarField cpuPsi(mesh.nCells);
     Foam::scalarField gpuPsi(mesh.nCells);
+    std::array<Path, 2> warmupPaths = paths;
+    constexpr unsigned int randomSeed = 0xC0DA1234;
+    std::mt19937 randomEngine(randomSeed);
     for (int warm=0; warm<options.warmups; ++warm)
     {
-        smootherTest::cudaIH1::uploadPsi(device, initialPsi.data());
-        smootherTest::cudaIH1::runSweeps(device, options.sweeps, options.threadsPerBlock);
-        smootherTest::cudaIH1::downloadPsi(device, gpuPsi.data());
+        std::shuffle(warmupPaths.begin(), warmupPaths.end(), randomEngine);
+        for (const Path& path : warmupPaths)
+        {
+            smootherTest::cudaIH1::uploadPsi(device, initialPsi.data());
+            smootherTest::cudaIH1::runSweeps
+                (device, options.sweeps, options.threadsPerBlock, path.graph);
+            smootherTest::cudaIH1::downloadPsi(device, gpuPsi.data());
+        }
     }
+    Foam::scalarField lastDirect(mesh.nCells);
+    Foam::scalarField lastGraph(mesh.nCells);
     for (int sample=0; sample<options.repetitions; ++sample)
     {
-        const auto uploadBegin = std::chrono::steady_clock::now();
-        smootherTest::cudaIH1::uploadPsi(device, initialPsi.data());
-        const double psiUploadMs = elapsedMs(uploadBegin);
+        std::array<Path, 2> samplePaths = paths;
+        std::shuffle(samplePaths.begin(), samplePaths.end(), randomEngine);
+        const std::string order = std::string(samplePaths.front().name) + "_first";
+        for (const Path& path : samplePaths)
+        {
+            const auto uploadBegin = std::chrono::steady_clock::now();
+            smootherTest::cudaIH1::uploadPsi(device, initialPsi.data());
+            const double psiUploadMs = elapsedMs(uploadBegin);
 
-        const auto wallBegin = std::chrono::steady_clock::now();
-        const double deviceMs = smootherTest::cudaIH1::runSweeps
-            (device, options.sweeps, options.threadsPerBlock);
-        const double launchWallMs = elapsedMs(wallBegin);
+            const auto wallBegin = std::chrono::steady_clock::now();
+            const double deviceMs = smootherTest::cudaIH1::runSweeps
+                (device, options.sweeps, options.threadsPerBlock, path.graph);
+            const double launchWallMs = elapsedMs(wallBegin);
 
-        const auto downloadBegin = std::chrono::steady_clock::now();
-        smootherTest::cudaIH1::downloadPsi(device, gpuPsi.data());
-        const double resultDownloadMs = elapsedMs(downloadBegin);
+            const auto downloadBegin = std::chrono::steady_clock::now();
+            smootherTest::cudaIH1::downloadPsi(device, gpuPsi.data());
+            const double resultDownloadMs = elapsedMs(downloadBegin);
 
-        samples.push_back
-        ({sample + 1, deviceMs, launchWallMs, psiUploadMs, resultDownloadMs, 0.0});
+            if (sample + 1 == options.repetitions)
+            {
+                if (path.graph) lastGraph = gpuPsi;
+                else lastDirect = gpuPsi;
+            }
+            samples.push_back
+            ({sample + 1, path.name, order, deviceMs, launchWallMs,
+                psiUploadMs, resultDownloadMs, 0.0});
+        }
     }
 
-    // Keep CPU work out of the GPU sample sequence. The final downloaded
-    // state is checked afterwards; all samples execute the same reset/sweep path.
-    for (Sample& sample : samples)
+    // CPU reference timings remain outside the randomized GPU sample sequence.
+    std::vector<double> cpuTimes;
+    cpuTimes.reserve(options.repetitions);
+    for (int sample=0; sample<options.repetitions; ++sample)
     {
         cpuPsi = initialPsi;
         const auto cpuBegin = std::chrono::steady_clock::now();
         smootherTest::serialGatherSmooth(cpuPsi, source, schedule, options.sweeps);
-        sample.cpuMs = elapsedMs(cpuBegin);
+        cpuTimes.push_back(elapsedMs(cpuBegin));
     }
-    require(maxAbsDifference(cpuPsi, gpuPsi) <= 1e-12,
-        "timed sample failed CPU/GPU correctness validation");
+    require(maxAbsDifference(cpuPsi, lastDirect) <= 1e-12,
+        "timed direct-launch result failed CPU IH1 validation");
+    require(maxAbsDifference(cpuPsi, lastGraph) <= 1e-12,
+        "timed CUDA Graph result failed CPU IH1 validation");
+    for (Sample& sample : samples) sample.cpuMs = cpuTimes[sample.index - 1];
 
     if (!options.csv.parent_path().empty())
         std::filesystem::create_directories(options.csv.parent_path());
     std::ofstream csv(options.csv);
     if (!csv) throw std::runtime_error("cannot open CSV output: " + options.csv.string());
-    csv << "sample,sweeps,cudaDeviceMs,cudaLaunchAndKernelWallMs,psiUploadMs,resultDownloadMs,cudaSteadyWallTotalMs,cudaColdTotalMs,cpuIH1Ms\n";
+    csv << "sample,variant,executionOrder,sweeps,cudaEventSequenceMs,cudaLaunchAndKernelWallMs,psiUploadMs,resultDownloadMs,cudaSteadyWallTotalMs,cudaColdTotalMs,cpuIH1Ms\n";
     for (const Sample& s : samples)
     {
         const double steady = s.launchWallMs + s.psiUploadMs + s.resultDownloadMs;
         const double cold = deviceAllocationMs + scheduleUploadMs + sourceUploadMs + steady;
-        csv << s.index << ',' << options.sweeps << ',' << std::setprecision(12)
+        csv << s.index << ',' << s.variant << ',' << s.order << ','
+            << options.sweeps << ',' << std::setprecision(12)
             << s.deviceMs << ',' << s.launchWallMs << ',' << s.psiUploadMs << ','
             << s.resultDownloadMs << ',' << steady << ',' << cold << ','
             << s.cpuMs << '\n';
     }
 
-    std::vector<double> deviceTimes, wallTimes, cpuTimes;
-    std::vector<double> psiUploadTimes, resultDownloadTimes, steadyTotals;
-    for (const Sample& s : samples)
-    {
-        deviceTimes.push_back(s.deviceMs/options.sweeps);
-        wallTimes.push_back(s.launchWallMs/options.sweeps);
-        cpuTimes.push_back(s.cpuMs/options.sweeps);
-        psiUploadTimes.push_back(s.psiUploadMs);
-        resultDownloadTimes.push_back(s.resultDownloadMs);
-        steadyTotals.push_back(s.launchWallMs + s.psiUploadMs + s.resultDownloadMs);
-    }
-    const double mDevice = median(deviceTimes);
-    const double mWall = median(wallTimes);
-    const double mCpu = median(cpuTimes);
+    std::vector<double> cpuPerSweep;
+    for (const double value : cpuTimes) cpuPerSweep.push_back(value/options.sweeps);
+    const double mCpu = median(cpuPerSweep);
     std::cout << std::fixed << std::setprecision(6)
         << "device=" << smootherTest::cudaIH1::deviceName() << '\n'
         << "mesh=" << options.mesh << " cells=" << mesh.nCells
@@ -298,22 +388,52 @@ try
         << "sourceBuildMs=" << sourceBuildMs
         << " deviceAllocationMs=" << deviceAllocationMs
         << " scheduleH2DMs=" << scheduleUploadMs
-        << " sourceH2DMs=" << sourceUploadMs << '\n'
+        << " sourceH2DMs=" << sourceUploadMs
+        << " graphBuildInstantiateMs=" << graphBuildMs << '\n'
         << "metric=per_sweep sweepsPerSample=" << options.sweeps
         << " repetitions=" << options.repetitions
-        << " threadsPerBlock=" << options.threadsPerBlock << '\n'
-        << "CUDA_device_kernel_median_ms_per_sweep=" << mDevice
-        << " CV_percent=" << cvPercent(deviceTimes) << '\n'
-        << "CUDA_launch_plus_kernel_wall_median_ms_per_sweep=" << mWall
-        << " CV_percent=" << cvPercent(wallTimes) << '\n'
-        << "H2D_psi_median_ms_per_call=" << median(psiUploadTimes) << '\n'
-        << "D2H_psi_median_ms_per_call=" << median(resultDownloadTimes) << '\n'
-        << "GPU_steady_total_median_ms_per_call=" << median(steadyTotals) << '\n'
-        << "GPU_cold_total_median_ms_per_call="
-        << deviceAllocationMs + scheduleUploadMs + sourceUploadMs + median(steadyTotals) << '\n'
+        << " threadsPerBlock=" << options.threadsPerBlock
+        << " randomSeed=" << randomSeed << '\n';
+
+    std::array<double, 2> medEvent{};
+    std::array<double, 2> medWall{};
+    for (std::size_t pathIndex=0; pathIndex<paths.size(); ++pathIndex)
+    {
+        const Path& path = paths[pathIndex];
+        std::vector<double> eventTimes, wallTimes, psiUploadTimes;
+        std::vector<double> resultDownloadTimes, steadyTotals;
+        for (const Sample& sample : samples)
+        {
+            if (sample.variant != path.name) continue;
+            eventTimes.push_back(sample.deviceMs/options.sweeps);
+            wallTimes.push_back(sample.launchWallMs/options.sweeps);
+            psiUploadTimes.push_back(sample.psiUploadMs);
+            resultDownloadTimes.push_back(sample.resultDownloadMs);
+            steadyTotals.push_back
+                (sample.launchWallMs + sample.psiUploadMs + sample.resultDownloadMs);
+        }
+        require(eventTimes.size() == static_cast<std::size_t>(options.repetitions),
+            "incorrect CUDA variant sample count");
+        medEvent[pathIndex] = median(eventTimes);
+        medWall[pathIndex] = median(wallTimes);
+        const double coldTotal = deviceAllocationMs + scheduleUploadMs
+            + sourceUploadMs + graphBuildMs + median(steadyTotals);
+        std::cout << path.name
+            << " CUDA_event_sequence_median_ms_per_sweep=" << medEvent[pathIndex]
+            << " CV_percent=" << cvPercent(eventTimes)
+            << " launch_plus_kernel_wall_median_ms_per_sweep=" << medWall[pathIndex]
+            << " wall_CV_percent=" << cvPercent(wallTimes)
+            << " H2D_psi_median_ms_per_call=" << median(psiUploadTimes)
+            << " D2H_psi_median_ms_per_call=" << median(resultDownloadTimes)
+            << " GPU_steady_total_median_ms_per_call=" << median(steadyTotals)
+            << " GPU_cold_total_median_ms_per_call=" << coldTotal << '\n';
+    }
+    std::cout << "graph_direct_event_speedup=" << medEvent[0]/medEvent[1]
+        << " graph_direct_wall_speedup=" << medWall[0]/medWall[1] << '\n'
         << "CPU_IH1_median_ms_per_sweep=" << mCpu
-        << " CV_percent=" << cvPercent(cpuTimes) << '\n'
-        << "rawSamples=" << options.csv << '\n';
+        << " CV_percent=" << cvPercent(cpuPerSweep) << '\n'
+        << "graphBuildInstantiateMs=" << graphBuildMs
+        << " rawSamples=" << options.csv << '\n';
 
     smootherTest::cudaIH1::destroy(device);
     return 0;

@@ -25,7 +25,14 @@ void uploadSchedule
 void uploadSource(Context* context, const double* source);
 void uploadPsi(Context* context, const double* psi);
 void downloadPsi(Context* context, double* psi);
-double runSweeps(Context* context, int nSweeps, int threadsPerBlock);
+double buildOneSweepGraph(Context* context, int threadsPerBlock);
+double runSweeps
+(
+    Context* context,
+    int nSweeps,
+    int threadsPerBlock,
+    bool useGraph
+);
 
 } // namespace smootherTest::cudaIH1
 

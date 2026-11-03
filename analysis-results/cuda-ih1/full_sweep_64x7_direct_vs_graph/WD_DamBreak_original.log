@@ -1,0 +1,14 @@
+schedule nCells=9376387 nLevels=748 nonEmptyLevels=748 rowsPerLevelMin=1 mean=12535.276738 median=15376.500000 p10=741.000000 p90=20159.000000 p95=20222.000000 max=20286 rowsLt32=12 rowsLt32Pct=1.604278 rowsLt128=30 rowsLt128Pct=4.010695 rowsLt256=43 rowsLt256Pct=5.748663 rowsLt1024=88 rowsLt1024Pct=11.764706
+correctness variant=direct sweeps=1 maxAbsDiff=0.00000000000000022 maxRelDiff=0.00000000000000022 bitwise=NO
+correctness variant=direct sweeps=64 maxAbsDiff=0.00000000000000089 maxRelDiff=0.00000000000000086 bitwise=NO
+correctness variant=graph sweeps=1 maxAbsDiff=0.00000000000000022 maxRelDiff=0.00000000000000022 bitwise=NO
+correctness variant=graph sweeps=64 maxAbsDiff=0.00000000000000089 maxRelDiff=0.00000000000000086 bitwise=NO
+device=NVIDIA GeForce RTX 3070 Ti
+mesh="/tmp/cuda-meshes/WD_DamBreak_original/polyMesh" cells=9376387 internalFaces=27975312 levels=748 permutationHash=0xa6dee568b38499df
+meshAndMatrixMs=14396.111994CPU_IH1_scheduleBuildMs=2189.765513sourceBuildMs=270.652895 deviceAllocationMs=146.150357 scheduleH2DMs=110.498185 sourceH2DMs=8.989044 graphBuildInstantiateMs=5.806467
+metric=per_sweep sweepsPerSample=64 repetitions=7 threadsPerBlock=128 randomSeed=3235516980
+direct CUDA_event_sequence_median_ms_per_sweep=14.926960 CV_percent=9.057482 launch_plus_kernel_wall_median_ms_per_sweep=14.968454 wall_CV_percent=9.082618 H2D_psi_median_ms_per_call=8.136020 D2H_psi_median_ms_per_call=8.667050 GPU_steady_total_median_ms_per_call=974.525806 GPU_cold_total_median_ms_per_call=1245.969859
+graph CUDA_event_sequence_median_ms_per_sweep=7.528368 CV_percent=0.230951 launch_plus_kernel_wall_median_ms_per_sweep=7.559985 wall_CV_percent=0.156708 H2D_psi_median_ms_per_call=7.819926 D2H_psi_median_ms_per_call=9.064579 GPU_steady_total_median_ms_per_call=500.598000 GPU_cold_total_median_ms_per_call=772.042053
+graph_direct_event_speedup=1.982762 graph_direct_wall_speedup=1.979958
+CPU_IH1_median_ms_per_sweep=138.432141 CV_percent=2.959589
+graphBuildInstantiateMs=5.806467 rawSamples="/home/dmishura/uGS/WavefrontGaussSeidel/analysis-results/cuda-ih1/full_sweep_64x7_direct_vs_graph/WD_DamBreak_original_samples.csv"
