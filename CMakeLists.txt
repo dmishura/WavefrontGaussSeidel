@@ -17,6 +17,11 @@ option(
     "Register opt-in experimental/legacy CTest entries"
     OFF
 )
+option(
+    SMOOTHER_TEST_ENABLE_CUDA
+    "Build the experimental CUDA IH1 benchmark when a CUDA compiler is available"
+    ON
+)
 
 find_package(OpenMP REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
@@ -191,6 +196,45 @@ target_link_libraries(
     gamg_level_bench
     PRIVATE fw_gamg gamg_standalone smoother_harness benchmark::benchmark
 )
+
+# Experimental, standalone CUDA implementation of the existing IH1
+# wavefront gather smoother. This target is optional and does not alter any
+# CPU or GAMG execution path.
+if(SMOOTHER_TEST_ENABLE_CUDA)
+    include(CheckLanguage)
+    if(NOT CMAKE_CUDA_COMPILER)
+        find_program(
+            SMOOTHER_TEST_NVCC
+            NAMES nvcc
+            HINTS
+                /usr/local/cuda/bin
+                /usr/local/cuda-13.3/bin
+                /usr/local/cuda-13.1/bin
+                /usr/local/cuda-13.0/bin
+                /usr/local/cuda-12.3/bin
+        )
+        if(SMOOTHER_TEST_NVCC)
+            set(CMAKE_CUDA_COMPILER "${SMOOTHER_TEST_NVCC}" CACHE FILEPATH "CUDA compiler")
+        endif()
+    endif()
+    check_language(CUDA)
+    if(CMAKE_CUDA_COMPILER)
+        enable_language(CUDA)
+        find_package(CUDAToolkit REQUIRED)
+        add_library(cuda_ih1_backend tests/cuda/CudaIH1.cu)
+        set_target_properties(cuda_ih1_backend PROPERTIES
+            CUDA_STANDARD 17
+            CUDA_STANDARD_REQUIRED ON
+            POSITION_INDEPENDENT_CODE ON
+        )
+        target_link_libraries(cuda_ih1_backend PUBLIC CUDA::cudart)
+        add_executable(cuda_ih1_bench tests/cuda/CudaIH1Bench.C)
+        target_compile_options(cuda_ih1_bench PRIVATE ${SMOOTHER_COMMON_OPTIONS})
+        target_link_libraries(cuda_ih1_bench PRIVATE smoother_harness cuda_ih1_backend)
+    else()
+        message(STATUS "CUDA compiler not found; cuda_ih1_bench will not be built")
+    endif()
+endif()
 
 # Optional AMDuProf profile-control integration for setup-free diagnostic ROIs.
 # This is intentionally limited to the level benchmark executable.

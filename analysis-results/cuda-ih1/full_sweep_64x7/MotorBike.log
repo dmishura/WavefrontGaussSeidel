@@ -1,0 +1,14 @@
+correctness sweeps=1 maxAbsDiff=3.3306690738754696e-16 maxRelDiff=3.3306690738754696e-16 bitwise=NO
+correctness sweeps=64 maxAbsDiff=6.6613381477509392e-16 maxRelDiff=6.5143893194050256e-16 bitwise=NO
+device=NVIDIA GeForce RTX 3070 Ti
+mesh="/home/dmishura/uGS/WavefrontGaussSeidel/analysis-results/face-structural/source/MotorBike/polyMesh" cells=352253 internalFaces=1053964 levels=49 permutationHash=0x79d41d95306cc75d
+meshAndMatrixMs=43.353721CPU_IH1_scheduleBuildMs=59.847401sourceBuildMs=8.975498 deviceAllocationMs=298.354643 scheduleH2DMs=5.480702 sourceH2DMs=0.434095
+metric=per_sweep sweepsPerSample=64 repetitions=7 threadsPerBlock=128
+CUDA_device_kernel_median_ms_per_sweep=0.789887 CV_percent=39.589330
+CUDA_launch_plus_kernel_wall_median_ms_per_sweep=0.799526 CV_percent=39.481136
+H2D_psi_median_ms_per_call=0.353467
+D2H_psi_median_ms_per_call=0.471385
+GPU_steady_total_median_ms_per_call=52.167248
+GPU_cold_total_median_ms_per_call=356.436688
+CPU_IH1_median_ms_per_sweep=3.074402 CV_percent=3.173428
+rawSamples="/home/dmishura/uGS/WavefrontGaussSeidel/analysis-results/cuda-ih1/full_sweep_64x7/MotorBike_samples.csv"

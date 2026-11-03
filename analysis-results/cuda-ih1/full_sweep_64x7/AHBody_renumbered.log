@@ -1,0 +1,14 @@
+correctness sweeps=1 maxAbsDiff=3.3306690738754696e-16 maxRelDiff=3.3306690738754696e-16 bitwise=NO
+correctness sweeps=64 maxAbsDiff=8.8817841970012523e-16 maxRelDiff=7.6130525067639775e-16 bitwise=NO
+device=NVIDIA GeForce RTX 3070 Ti
+mesh="/tmp/cuda-meshes/AHBody_renumbered/polyMesh" cells=2845652 internalFaces=8592613 levels=249 permutationHash=0xaeb0c7fbc6d8f039
+meshAndMatrixMs=867.353792CPU_IH1_scheduleBuildMs=298.592755sourceBuildMs=69.322852 deviceAllocationMs=147.836399 scheduleH2DMs=30.219833 sourceH2DMs=2.666545
+metric=per_sweep sweepsPerSample=64 repetitions=7 threadsPerBlock=128
+CUDA_device_kernel_median_ms_per_sweep=3.855300 CV_percent=20.754716
+CUDA_launch_plus_kernel_wall_median_ms_per_sweep=3.914548 CV_percent=20.754656
+H2D_psi_median_ms_per_call=2.409501
+D2H_psi_median_ms_per_call=2.783555
+GPU_steady_total_median_ms_per_call=256.721446
+GPU_cold_total_median_ms_per_call=437.444223
+CPU_IH1_median_ms_per_sweep=29.186162 CV_percent=2.050138
+rawSamples="/home/dmishura/uGS/WavefrontGaussSeidel/analysis-results/cuda-ih1/full_sweep_64x7/AHBody_renumbered_samples.csv"
