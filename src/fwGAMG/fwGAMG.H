@@ -41,6 +41,9 @@ struct Controls
     // every Direct-flat traversal.  Disabled for every production/default
     // configuration.
     bool evictL1BeforeDirectFlat = false;
+    // Benchmark-only alternative smoother ordering. W5 is used on L0-L2;
+    // coarser levels retain the selected ordinary row ordering.
+    bool experimentalW5FirstThreeLevels = false;
     // Experimental 1T path: fuse the final finest-level IH1 sweep with the
     // A*psi used by the convergence residual immediately after the V-cycle.
     FinestSpmvFusion finestSpmvFusion = FinestSpmvFusion::None;

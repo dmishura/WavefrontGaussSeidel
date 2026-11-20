@@ -2,7 +2,7 @@
 
 Benchmark meshes are published separately in the
 [`dmishura/OpenFOAM-Benchmark-Meshes`](https://github.com/dmishura/OpenFOAM-Benchmark-Meshes)
-repository, release `dataset-v1`. This directory is the local archive cache;
+repository, release `dataset-v2`. This directory is the local archive cache;
 mesh archives are intentionally not tracked by Git.
 
 Fetch a single archive with:

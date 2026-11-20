@@ -14,6 +14,7 @@
 #include <numeric>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace gamg = smootherTest::gamg;
@@ -106,6 +107,41 @@ Foam::scalar matrixSum(const gamg::GAMGMatrix& matrix)
 {
     return std::accumulate(matrix.diag().begin(), matrix.diag().end(), 0.0)
         + 2.0*std::accumulate(matrix.upper().begin(), matrix.upper().end(), 0.0);
+}
+
+TEST(GAMGMatrix, ReusesAndResizesGaussSeidelWorkspace)
+{
+    Foam::labelField lower(2), upper(2);
+    lower[0] = 0; lower[1] = 1;
+    upper[0] = 1; upper[1] = 2;
+    Foam::scalarField diag(3), coeff(2);
+    diag[0] = 4.0; diag[1] = 5.0; diag[2] = 6.0;
+    coeff[0] = -1.0; coeff[1] = -2.0;
+    const gamg::GAMGMatrix matrix
+    (
+        3, std::move(lower), std::move(upper),
+        std::move(diag), std::move(coeff)
+    );
+
+    auto& first = matrix.work(3);
+    const Foam::scalar* const firstAddress = first.data();
+    ASSERT_EQ(first.size(), 3u);
+    auto& second = matrix.work(3);
+    EXPECT_EQ(second.data(), firstAddress);
+    gamg::GAMGMatrix copied(matrix);
+    EXPECT_NE(copied.work(3).data(), firstAddress);
+
+    Foam::scalarField source(3), psiReusable(3, 0.0), psiLocal(3, 0.0);
+    source[0] = 1.0; source[1] = 2.0; source[2] = 3.0;
+    gamg::gaussSeidelSmooth(psiReusable, matrix, source, 4);
+    gamg::gaussSeidelSmoothLocalWorkspace(psiLocal, matrix, source, 4);
+    EXPECT_EQ(maximumDifference(psiReusable, psiLocal), 0.0);
+
+    auto& resized = matrix.work(4);
+    EXPECT_EQ(resized.size(), 4u);
+    const Foam::scalar* const resizedAddress = resized.data();
+    EXPECT_EQ(matrix.work(4).data(), resizedAddress);
+    EXPECT_EQ(matrix.work(3).size(), 3u);
 }
 
 TEST(GAMGHierarchy, AddressingAndCoefficientInvariants)

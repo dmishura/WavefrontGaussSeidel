@@ -16,7 +16,7 @@ import numpy as np
 TOOLS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS_DIR))
 
-from analyze_mesh_ordering import analyse_mesh  # noqa: E402
+from analyze_mesh_ordering import analyse_mesh, _stream_statistics  # noqa: E402
 from ih_permutation import (  # noqa: E402
     MAGIC,
     PermutationReadError,
@@ -108,8 +108,16 @@ class PermutationTest(unittest.TestCase):
                 original.normalized_mean_edge_delta,
             )
             payload = asdict(remapped)
-            self.assertNotIn("backward_fraction", payload)
-            self.assertNotIn("direction_change_rate", payload)
+            self.assertIn("backward_fraction", payload)
+            self.assertIn("direction_change_rate", payload)
+
+    def test_stream_direction_metrics_ignore_zero_deltas(self) -> None:
+        metrics = _stream_statistics(np.asarray([0, 0, 3, 1, 1, 4]), 6)
+        self.assertAlmostEqual(metrics["backward_fraction"], 1 / 3)
+        self.assertAlmostEqual(metrics["forward_fraction"], 2 / 3)
+        self.assertAlmostEqual(metrics["direction_change_rate"], 1.0)
+        self.assertAlmostEqual(metrics["mean_backward_distance"], 2 / 5)
+        self.assertAlmostEqual(metrics["mean_forward_distance"], 6 / 5)
 
 
 if __name__ == "__main__":

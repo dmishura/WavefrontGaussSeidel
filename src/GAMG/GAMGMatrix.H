@@ -30,9 +30,40 @@ class GAMGMatrix
     Foam::labelField ownerStartAddr_;
     Foam::scalarField diag_;
     Foam::scalarField upper_;
+    // OpenFOAM lduMatrix::work(size) is matrix-owned and reused by smoothers.
+    // Mutable because smoother entry points accept a const matrix reference.
+    mutable Foam::scalarField work_;
 
 public:
     GAMGMatrix() = default;
+
+    GAMGMatrix(const GAMGMatrix& other)
+    :
+        nCells_(other.nCells_),
+        lowerAddr_(other.lowerAddr_),
+        upperAddr_(other.upperAddr_),
+        ownerStartAddr_(other.ownerStartAddr_),
+        diag_(other.diag_),
+        upper_(other.upper_)
+    {}
+
+    GAMGMatrix& operator=(const GAMGMatrix& other)
+    {
+        if (this != &other)
+        {
+            nCells_ = other.nCells_;
+            lowerAddr_ = other.lowerAddr_;
+            upperAddr_ = other.upperAddr_;
+            ownerStartAddr_ = other.ownerStartAddr_;
+            diag_ = other.diag_;
+            upper_ = other.upper_;
+            work_ = Foam::scalarField();
+        }
+        return *this;
+    }
+
+    GAMGMatrix(GAMGMatrix&&) = default;
+    GAMGMatrix& operator=(GAMGMatrix&&) = default;
 
     GAMGMatrix
     (
@@ -59,6 +90,13 @@ public:
     }
     const Foam::scalarField& diag() const noexcept { return diag_; }
     const Foam::scalarField& upper() const noexcept { return upper_; }
+
+    Foam::scalarField& work(std::size_t size) const
+    {
+        if (work_.size() != size)
+            work_ = Foam::scalarField(size, Foam::scalar(0));
+        return work_;
+    }
 };
 
 class GAMGMatrixHierarchy

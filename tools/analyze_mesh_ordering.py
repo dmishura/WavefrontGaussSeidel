@@ -53,8 +53,13 @@ class OrderingMetrics:
     p90_abs_jump: int
     p99_abs_jump: int
     stream_roughness: float
+    backward_fraction: float
+    forward_fraction: float
+    direction_change_rate: float
     mean_backward_distance: float
+    mean_forward_distance: float
     normalized_backward_distance: float
+    normalized_forward_distance: float
     normalized_neighbour_center_offset: float
     checksum: str
     permutation_checksum: str | None
@@ -94,6 +99,22 @@ BENCHMARK_PATHS = (
         "WD_DamBreak_renumbered",
         "WD_DamBreak renumbered",
         ("all-mesh-data/WD_DamBreak_renumbered/polyMesh",),
+    ),
+    (
+        "Cavity3d_original", "Cavity3d original",
+        ("all-mesh-data/Cavity3d_original/polyMesh",),
+    ),
+    (
+        "Cavity3d_renumbered", "Cavity3d renumbered",
+        ("all-mesh-data/Cavity3d_renumbered/polyMesh",),
+    ),
+    (
+        "ConicalDiffuser_original", "ConicalDiffuser original",
+        ("all-mesh-data/ConicalDiffuser_original/polyMesh",),
+    ),
+    (
+        "ConicalDiffuser_renumbered", "ConicalDiffuser renumbered",
+        ("all-mesh-data/ConicalDiffuser_renumbered/polyMesh",),
     ),
 )
 
@@ -208,13 +229,24 @@ def _stream_statistics(stream: np.ndarray, n_cells: int) -> dict[str, float | in
             "p90_abs_jump": 0,
             "p99_abs_jump": 0,
             "stream_roughness": 0.0,
+            "backward_fraction": 0.0,
+            "forward_fraction": 0.0,
+            "direction_change_rate": 0.0,
             "mean_backward_distance": 0.0,
+            "mean_forward_distance": 0.0,
             "normalized_backward_distance": 0.0,
+            "normalized_forward_distance": 0.0,
         }
 
     abs_jumps = np.empty(count, dtype=np.uint32)
     absolute_sum = 0
     backward_sum = 0
+    forward_sum = 0
+    backward_count = 0
+    forward_count = 0
+    nonzero_count = 0
+    direction_change_count = 0
+    previous_nonzero_sign = 0
     chunk = 4_000_000
     for begin in range(0, count, chunk):
         end = min(begin + chunk, count)
@@ -226,19 +258,42 @@ def _stream_statistics(stream: np.ndarray, n_cells: int) -> dict[str, float | in
         abs_jumps[begin:end] = absolute
         absolute_sum += int(absolute.sum(dtype=np.uint64))
         backward = delta < 0
+        forward = delta > 0
         backward_sum += int((-delta[backward]).sum(dtype=np.uint64))
+        forward_sum += int(delta[forward].sum(dtype=np.uint64))
+        backward_count += int(np.count_nonzero(backward))
+        forward_count += int(np.count_nonzero(forward))
+        signs = np.sign(delta[delta != 0])
+        if signs.size:
+            if previous_nonzero_sign and signs[0] != previous_nonzero_sign:
+                direction_change_count += 1
+            direction_change_count += int(
+                np.count_nonzero(signs[1:] != signs[:-1])
+            )
+            nonzero_count += int(signs.size)
+            previous_nonzero_sign = int(signs[-1])
 
     median, p90, p99 = _lower_percentiles(abs_jumps, (0.5, 0.9, 0.99))
     mean_abs = absolute_sum / count
     mean_backward = backward_sum / count
+    mean_forward = forward_sum / count
+    directional_count = backward_count + forward_count
     return {
         "mean_abs_jump": mean_abs,
         "median_abs_jump": median,
         "p90_abs_jump": p90,
         "p99_abs_jump": p99,
         "stream_roughness": 3.0 * mean_abs / (n_cells + 1),
+        "backward_fraction": backward_count / directional_count
+        if directional_count else 0.0,
+        "forward_fraction": forward_count / directional_count
+        if directional_count else 0.0,
+        "direction_change_rate": direction_change_count / (nonzero_count - 1)
+        if nonzero_count > 1 else 0.0,
         "mean_backward_distance": mean_backward,
+        "mean_forward_distance": mean_forward,
         "normalized_backward_distance": mean_backward / n_cells,
+        "normalized_forward_distance": mean_forward / n_cells,
     }
 
 
@@ -358,12 +413,10 @@ def print_markdown(metrics: list[OrderingMetrics]) -> None:
     print(
         "| Mesh | Numbering | Cells | Faces | meanEdgeDelta/N | edge P50/N | "
         "edge P90/N | edge P99/N | same64B | same4KiB | same2MiB | "
-        "roughness R | backward distance/N | neighbour-center offset/N |"
+        "roughness R | backward % | forward % | direction changes | "
+        "backward distance/N | forward distance/N | neighbour-center offset/N |"
     )
-    print(
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"
-        "---:|---:|"
-    )
+    print("|" + "|".join(["---"] + ["---:"] * 17) + "|")
     for item in metrics:
         print(
             f"| {item.mesh} | {item.numbering} | {item.cells} | "
@@ -374,7 +427,11 @@ def print_markdown(metrics: list[OrderingMetrics]) -> None:
             f"{item.normalized_p99_edge_delta:.6g} | "
             f"{100*item.same64b:.4f}% | {100*item.same4kib:.4f}% | "
             f"{100*item.same2mib:.4f}% | {item.stream_roughness:.6g} | "
+            f"{100*item.backward_fraction:.4f}% | "
+            f"{100*item.forward_fraction:.4f}% | "
+            f"{100*item.direction_change_rate:.4f}% | "
             f"{item.normalized_backward_distance:.6g} | "
+            f"{item.normalized_forward_distance:.6g} | "
             f"{item.normalized_neighbour_center_offset:.6g} |"
         )
 

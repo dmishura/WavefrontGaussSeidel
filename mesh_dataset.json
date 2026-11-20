@@ -1,8 +1,8 @@
 {
   "dataset": {
     "repository": "dmishura/OpenFOAM-Benchmark-Meshes",
-    "release": "dataset-v1",
+    "release": "dataset-v2",
     "catalog": "mesh_catalog.json",
-    "catalog_ref": "7d9e068f3309f8607b9c12e333cf7cf7421c0bbf"
+    "catalog_ref": "dc205a7f399b253e3cdb1b98625295b1dd6963b4"
   }
 }

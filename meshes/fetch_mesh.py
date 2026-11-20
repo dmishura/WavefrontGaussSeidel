@@ -299,7 +299,7 @@ def main() -> int:
         return 0
     except FetchError as error:
         repository = config.get("repository", "dmishura/OpenFOAM-Benchmark-Meshes")
-        release = config.get("release", "dataset-v1")
+        release = config.get("release", "dataset-v2")
         print(f"ERROR: required dataset: {requested}", file=sys.stderr)
         print(f"ERROR: local cache: {arguments.cache_dir.resolve()}", file=sys.stderr)
         for path in expected_paths:

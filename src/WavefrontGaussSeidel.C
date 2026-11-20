@@ -432,6 +432,233 @@ IndexKahnOrdering makeIndexKahnOrderingAdaptiveGap
     return result;
 }
 
+IndexKahnOrdering makeIndexKahnOrderingOneShotAdaptiveGap
+(
+    const label nCells,
+    const Foam::labelField& ownerStarts,
+    const Foam::labelField& upperAddr,
+    OneShotGapExpansionDiagnostics* const diagnostics
+)
+{
+    constexpr label minWidth = 512;
+    constexpr label initialMaxWidth = 2048;
+    constexpr label expandedMaxWidth = 8192;
+    constexpr label decisionSamples = 64;
+    constexpr label upperEdgeRequired = 48;
+    constexpr double upperEdgeThreshold = 0.90;
+
+    if
+    (
+        nCells < 0
+     || ownerStarts.size() != static_cast<std::size_t>(nCells + 1)
+     || ownerStarts.back() != static_cast<label>(upperAddr.size())
+    ) throw std::runtime_error
+      (
+          "invalid one-shot adaptive-gap Index-Kahn addressing"
+      );
+
+    if (diagnostics) *diagnostics = OneShotGapExpansionDiagnostics{};
+
+    std::vector<label> predecessors(nCells, 0);
+    for (const label cell : upperAddr)
+    {
+        if (cell < 0 || cell >= nCells)
+            throw std::runtime_error
+            (
+                "invalid one-shot adaptive-gap upper address"
+            );
+        ++predecessors[cell];
+    }
+    std::set<label> ready;
+    for (label cell=0; cell<nCells; ++cell)
+        if (predecessors[cell] == 0) ready.insert(cell);
+
+    IndexKahnOrdering result;
+    result.levelStarts.push_back(0);
+    result.newToOld.reserve(nCells);
+    label maxWidth = initialMaxWidth;
+    bool observing = false;
+    label eligibleSamples = 0;
+    label upperEdgeCount = 0;
+    bool decided = false;
+    std::size_t chunkIndex = 0;
+
+    while (!ready.empty())
+    {
+        const std::size_t readySize = ready.size();
+        bool upperEdgeEvent = false;
+        if
+        (
+            !observing
+         && readySize > static_cast<std::size_t>(initialMaxWidth)
+        )
+        {
+            observing = true;
+            if (diagnostics)
+            {
+                diagnostics->firstEligibleSeen = true;
+                diagnostics->firstEligibleChunk =
+                    static_cast<label>(chunkIndex);
+                diagnostics->processedCellsBeforeFirstEligible =
+                    static_cast<label>(result.newToOld.size());
+                diagnostics->readySizeBeforeFirstEligible =
+                    static_cast<label>(readySize);
+            }
+        }
+
+        // Match W4 exactly for the current maxWidth, including small-ready
+        // behavior and the readySize-1 candidate endpoint.
+        std::size_t chunkSize = std::min
+        (
+            readySize, static_cast<std::size_t>(maxWidth)
+        );
+        label largestGap = 0;
+        if (readySize > static_cast<std::size_t>(minWidth))
+        {
+            const std::size_t largestCandidateCut = std::min
+            (
+                static_cast<std::size_t>(maxWidth), readySize - 1
+            );
+            std::vector<label> candidates;
+            candidates.reserve(largestCandidateCut + 1);
+            auto candidate = ready.begin();
+            for
+            (
+                std::size_t index=0;
+                index<=largestCandidateCut;
+                ++index, ++candidate
+            ) candidates.push_back(*candidate);
+
+            chunkSize = static_cast<std::size_t>(minWidth);
+            largestGap = candidates[chunkSize] - candidates[chunkSize - 1];
+            for
+            (
+                std::size_t cut=chunkSize + 1;
+                cut<=largestCandidateCut;
+                ++cut
+            )
+            {
+                const label gap = candidates[cut] - candidates[cut - 1];
+                if (gap > largestGap)
+                {
+                    largestGap = gap;
+                    chunkSize = cut;
+                }
+            }
+        }
+
+        OneShotGapChunkDiagnostic chunkDiagnostic;
+        if (diagnostics)
+        {
+            chunkDiagnostic.readySize = static_cast<label>(readySize);
+            chunkDiagnostic.maxWidthBefore = maxWidth;
+            chunkDiagnostic.chosenCut = static_cast<label>(chunkSize);
+            chunkDiagnostic.largestGap = largestGap;
+            chunkDiagnostic.processedCellsBefore =
+                static_cast<label>(result.newToOld.size());
+            chunkDiagnostic.observationStarted = observing;
+            chunkDiagnostic.eligible =
+                readySize > static_cast<std::size_t>(initialMaxWidth);
+        }
+
+        std::vector<label> current;
+        current.reserve(chunkSize);
+        auto position = ready.begin();
+        for (std::size_t index=0; index<chunkSize; ++index)
+        {
+            current.push_back(*position);
+            position = ready.erase(position);
+        }
+        result.newToOld.insert
+        (
+            result.newToOld.end(), current.begin(), current.end()
+        );
+        result.levelStarts.push_back(result.newToOld.size());
+
+        // Do not decide or change the range until this complete old-range
+        // chunk has been appended and all of its successors are released.
+        for (const label cell : current)
+            for (label face=ownerStarts[cell]; face<ownerStarts[cell + 1]; ++face)
+                if (--predecessors[upperAddr[face]] == 0)
+                    ready.insert(upperAddr[face]);
+
+        if
+        (
+            !decided
+         && readySize > static_cast<std::size_t>(initialMaxWidth)
+        )
+        {
+            chunkDiagnostic.sampled = true;
+            ++eligibleSamples;
+            const double q =
+                (static_cast<double>(chunkSize) - minWidth)
+               /(initialMaxWidth - minWidth);
+            upperEdgeEvent = q >= upperEdgeThreshold;
+            if (upperEdgeEvent) ++upperEdgeCount;
+            if (eligibleSamples == decisionSamples)
+            {
+                decided = true;
+                maxWidth = upperEdgeCount >= upperEdgeRequired
+                    ? expandedMaxWidth : initialMaxWidth;
+                if (diagnostics)
+                {
+                    diagnostics->decisionMade = true;
+                    diagnostics->expanded = maxWidth == expandedMaxWidth;
+                    diagnostics->decisionChunk =
+                        static_cast<label>(chunkIndex);
+                    diagnostics->processedCellsAtDecision =
+                        static_cast<label>(result.newToOld.size());
+                    diagnostics->readySizeBeforeDecision =
+                        static_cast<label>(readySize);
+                    diagnostics->switchChunk =
+                        static_cast<label>(chunkIndex + 1);
+                }
+            }
+        }
+
+        if (diagnostics)
+        {
+            chunkDiagnostic.eligibleSample = eligibleSamples;
+            chunkDiagnostic.upperEdge = upperEdgeEvent;
+            chunkDiagnostic.upperEdgeCountAfter = upperEdgeCount;
+            chunkDiagnostic.decisionAfterChunk =
+                decided && eligibleSamples == decisionSamples;
+            chunkDiagnostic.maxWidthAfter = maxWidth;
+            diagnostics->chunks.push_back(chunkDiagnostic);
+        }
+        ++chunkIndex;
+    }
+
+    if (result.newToOld.size() != static_cast<std::size_t>(nCells))
+        throw std::runtime_error
+        (
+            "one-shot adaptive-gap Index-Kahn scheduler did not cover all cells"
+        );
+    result.oldToNew.resize(nCells);
+    for (label row=0; row<nCells; ++row)
+        result.oldToNew[result.newToOld[row]] = row;
+
+    if (diagnostics)
+    {
+        diagnostics->eligibleSamples = eligibleSamples;
+        diagnostics->upperEdgeCount = upperEdgeCount;
+        diagnostics->finalMaxWidth = maxWidth;
+        std::uint64_t hash = 1469598103934665603ULL;
+        for (const label cell : result.newToOld)
+        {
+            std::uint64_t value = static_cast<std::uint64_t>(cell);
+            for (unsigned byte=0; byte<sizeof(value); ++byte)
+            {
+                hash ^= value & 0xffU;
+                hash *= 1099511628211ULL;
+                value >>= 8;
+            }
+        }
+        diagnostics->permutationHash = hash;
+    }
+    return result;
+}
+
 IndexKahnOrdering makeIndexKahnOrderingReadyFractionAdaptiveGap
 (
     const label nCells,
@@ -937,6 +1164,62 @@ void serialGatherSmooth
                     psii -= coeffs[p]*psi[cols[p]];
                 psi[cell] = psii/diag[row];
             }
+        }
+    }
+}
+
+void serialBPrimeSmooth
+(
+    Foam::scalarField& psiField,
+    const Foam::scalarField& sourceField,
+    const WavefrontSchedule& schedule,
+    const Foam::lduMatrix& matrix,
+    std::vector<scalar>& workspace,
+    const label nSweeps
+)
+{
+    const label* const waveCells = schedule.waveCells.data();
+    const label* const rowStarts = schedule.rowStarts.data();
+    const label* const cols = schedule.cols.data();
+    const label* const localCols = schedule.localCols.data();
+    const label* const incomingCounts = schedule.incomingCounts.data();
+    const scalar* const coeffs = schedule.coeffs.data();
+    const scalar* const diag = schedule.diag.data();
+    const scalar* const source = sourceField.data();
+    const scalar* const lower = matrix.lower().data();
+    const label* const ownerStarts =
+        matrix.lduAddr().ownerStartAddr().data();
+    scalar* const psi = psiField.data();
+    const label nRows = static_cast<label>(schedule.waveCells.size());
+
+    if (workspace.size() != static_cast<std::size_t>(nRows))
+        throw std::invalid_argument("IH1BPR workspace has wrong row count");
+
+    for (label sweep=0; sweep<nSweeps; ++sweep)
+    {
+        for (label row=0; row<nRows; ++row)
+        {
+            const label cell = waveCells[row];
+            scalar psii = source[cell] + workspace[row];
+            // Legal IH1 schedules ensure all scatters to this row came from
+            // earlier rows. Clearing here is therefore final for this sweep.
+            workspace[row] = 0.0;
+
+            const label outgoingBegin = rowStarts[row] + incomingCounts[row];
+            for (label p=outgoingBegin; p<rowStarts[row + 1]; ++p)
+                psii -= coeffs[p]*psi[cols[p]];
+
+            psii /= diag[row];
+
+            // Outgoing packed entries preserve the original owner-face order.
+            // Scatter with the reverse (lower) coefficient, directly to the
+            // destination's execution-row slot; no extra face/index arrays.
+            for (label p=outgoingBegin; p<rowStarts[row + 1]; ++p)
+            {
+                const label face = ownerStarts[cell] + (p - outgoingBegin);
+                workspace[localCols[p]] -= lower[face]*psii;
+            }
+            psi[cell] = psii;
         }
     }
 }

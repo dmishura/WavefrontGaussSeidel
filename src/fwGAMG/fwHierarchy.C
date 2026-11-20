@@ -272,6 +272,59 @@ Matrix buildMatrix
           );
 }
 
+void buildW5SmootherOrder
+(
+    const NativeMatrixData& native,
+    Matrix& smoother,
+    LevelSetupTiming* const timing,
+    double* const wallSeconds,
+    W5LevelDecision* const w5Decision
+)
+{
+    const auto begin = std::chrono::steady_clock::now();
+    OneShotGapExpansionDiagnostics diagnostic;
+    smoother = Matrix::buildOneShotAdaptiveGap
+    (
+        native, &diagnostic, timing, false, false, false
+    );
+    if (wallSeconds) *wallSeconds = elapsed(begin);
+    if (w5Decision)
+    {
+        w5Decision->enabled = true;
+        w5Decision->decisionMade = diagnostic.decisionMade;
+        w5Decision->expanded = diagnostic.expanded;
+        w5Decision->chunks = static_cast<Foam::label>
+            (diagnostic.chunks.size());
+        w5Decision->eligibleSamples = diagnostic.eligibleSamples;
+        w5Decision->upperEdgeCount = diagnostic.upperEdgeCount;
+        w5Decision->firstEligibleChunk = diagnostic.firstEligibleChunk;
+        w5Decision->decisionChunk = diagnostic.decisionChunk;
+        w5Decision->processedCellsAtDecision =
+            diagnostic.processedCellsAtDecision;
+        w5Decision->finalMaxWidth = diagnostic.finalMaxWidth;
+        w5Decision->permutationHash = diagnostic.permutationHash;
+    }
+}
+
+double buildW5ExecutionMaps
+(
+    const Matrix& callerMatrix,
+    Matrix& smoother,
+    std::vector<Foam::label>& executionRows
+)
+{
+    const auto begin = std::chrono::steady_clock::now();
+    const auto& order = smoother.newToOld();
+    executionRows.resize(order.size());
+    for (std::size_t row=0; row<order.size(); ++row)
+        executionRows[row] = callerMatrix.oldToNew()[order[row]];
+    smoother.remapColumnsToExternalIndexSpace
+    (
+        callerMatrix.oldToNew()
+    );
+    return elapsed(begin);
+}
+
 } // namespace
 
 Hierarchy::Hierarchy
@@ -293,6 +346,11 @@ Hierarchy::Hierarchy
 {
     const std::size_t count = agglomeration_.size() + 1;
     if (timing) timing->configureLevels(count);
+    w5Decisions_.resize(count);
+    w5Smoothers_.resize(count);
+    w5ExecutionRows_.resize(count);
+    w5SetupTiming_.resize(count);
+    w5SetupWallSeconds_.resize(count, 0.0);
     matrices_.reserve(count);
     restrictionMaps_.reserve(count - 1);
     nativeToAggCells_.reserve(count);
@@ -308,8 +366,22 @@ Hierarchy::Hierarchy
     aggToNativeCells_.push_back(fineNumbering.aggToNativeCell);
     matrices_.push_back(buildMatrix
     (
-        fineNative, options, timing ? &timing->levelSetup[0] : nullptr
+        fineNative, options,
+        timing ? &timing->levelSetup[0] : nullptr
     ));
+    if (options.w5FirstThreeLevels)
+    {
+        buildW5SmootherOrder
+        (
+            fineNative, w5Smoothers_[0],
+            &w5SetupTiming_[0], &w5SetupWallSeconds_[0], &w5Decisions_[0]
+        );
+        w5SetupWallSeconds_[0] += buildW5ExecutionMaps
+        (
+            matrices_[0], w5Smoothers_[0],
+            w5ExecutionRows_[0]
+        );
+    }
 
     for (std::size_t level=0; level<agglomeration_.size(); ++level)
     {
@@ -342,6 +414,22 @@ Hierarchy::Hierarchy
             renumbered.matrix, options,
             timing ? &timing->levelSetup[level + 1] : nullptr
         ));
+        if (options.w5FirstThreeLevels && level + 1 < 3)
+        {
+            buildW5SmootherOrder
+            (
+                renumbered.matrix,
+                w5Smoothers_[level + 1],
+                &w5SetupTiming_[level + 1],
+                &w5SetupWallSeconds_[level + 1],
+                &w5Decisions_[level + 1]
+            );
+            w5SetupWallSeconds_[level + 1] += buildW5ExecutionMaps
+            (
+                matrices_[level + 1], w5Smoothers_[level + 1],
+                w5ExecutionRows_[level + 1]
+            );
+        }
         nativeToAggCells_.push_back
         (
             renumbered.numbering.nativeToAggCell
@@ -398,6 +486,30 @@ void Hierarchy::restrictField
         coarse[map[row]] += fine[row];
     if (timing && timing->enabled)
         add(timing->transitions.at(fineLevel).restriction, elapsed(begin));
+}
+
+void Hierarchy::smooth
+(
+    const std::size_t level,
+    Foam::scalarField& psi,
+    const Foam::scalarField& source,
+    const Foam::label sweeps,
+    const bool preSmoothing,
+    TimingStats* const timing
+) const
+{
+    const Matrix& matrix = matrices_.at(level);
+    const Matrix& smoother = w5Smoothers_.at(level);
+    if (smoother.newToOld().empty())
+    {
+        matrix.smooth(psi, source, sweeps, preSmoothing, timing, level);
+        return;
+    }
+    smoother.smoothMappedRows
+    (
+        psi, source, w5ExecutionRows_.at(level), smoother.cols(), sweeps,
+        preSmoothing, timing, level
+    );
 }
 
 void Hierarchy::prolongField

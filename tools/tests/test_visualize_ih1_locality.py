@@ -19,12 +19,14 @@ from visualize_ih1_locality import (  # noqa: E402
     aligned_boundary_profile,
     chunk_size_statistics,
     chunk_boundary_fields,
+    coefficient_locality_records,
     execution_row_jumps,
     execution_to_original,
     log_brightness,
     normalization_threshold,
     projection_coordinates,
     psi_jump_fields,
+    synthetic_ldu_coefficients,
 )
 
 
@@ -113,6 +115,81 @@ class LocalityFieldTest(unittest.TestCase):
         self.assertEqual(stats["min"], 2)
         self.assertEqual(stats["max"], 5)
         self.assertEqual(stats["p50"], 3.0)
+
+    def test_synthetic_ldu_coefficients_match_workload_formula(self) -> None:
+        mesh = PolyMeshTopology(
+            poly_mesh_dir=Path("."),
+            owner=array("i", [0, 0, 1]),
+            neighbour=array("i", [1, 2, 2]),
+            n_cells=3,
+            n_faces=3,
+            n_points=0,
+        )
+        diag, lower, upper = synthetic_ldu_coefficients(mesh)
+        expected = np.array([
+            1.0 + 0.001*((17*0 + 13*1) % 101),
+            1.0 + 0.001*((17*0 + 13*2) % 101),
+            1.0 + 0.001*((17*1 + 13*2) % 101),
+        ])
+        np.testing.assert_array_equal(upper, -expected)
+        np.testing.assert_array_equal(lower, upper)
+        self.assertEqual(diag.size, 3)
+        self.assertTrue(np.all(diag > 0))
+
+    def test_coefficient_line_namespaces_and_row_deduplication(self) -> None:
+        mesh = PolyMeshTopology(
+            poly_mesh_dir=Path("."),
+            owner=array("i", [0, 0, 1, 3, 4, 5, 6, 7, 8]),
+            neighbour=array("i", [1, 2, 2, 4, 5, 6, 7, 8, 9]),
+            n_cells=10,
+            n_faces=9,
+            n_points=0,
+        )
+        identity = np.arange(10, dtype="<i4")
+        permutation = IHPermutation(
+            path=Path("identity"),
+            variant="identity", level=0,
+            level_starts=np.array([0, 10], dtype="<i4"),
+            new_to_old=identity,
+            old_to_new=identity.copy(),
+        )
+        ldu, ldu_summary, _ = coefficient_locality_records(
+            mesh, permutation, "LDU"
+        )
+        ih1, ih1_summary, _ = coefficient_locality_records(
+            mesh, permutation, "IH1"
+        )
+        # Row 0 has two outgoing faces: three line IDs (diag/lower/upper)
+        # represent five numerical coefficient reads, with each edge-array
+        # pair deduplicated within the same 64-byte cache line.
+        self.assertEqual(ldu["totalCoeffLines"][0], 3)
+        self.assertEqual(ldu["rawCoeffReads"][0], 5)
+        # The packed IH1 row has two coefficients and one diagonal, with the
+        # packed coefficients sharing a line.
+        self.assertEqual(ih1["totalCoeffLines"][0], 2)
+        self.assertEqual(ih1["rawCoeffReads"][0], 3)
+        self.assertEqual(ldu_summary["arrayLineBases"], {
+            "diag": 0, "lower": 2, "upper": 4,
+        })
+        self.assertEqual(ih1_summary["arrayLineBases"], {
+            "diag": 0, "packedCoeffs": 2,
+        })
+        self.assertEqual(ldu["coldCoeffFrac32"][0], 1.0)
+        self.assertEqual(ih1["coldCoeffFrac32"][0], 1.0)
+
+        permuted = np.array([3, 0, 1, 2, 4, 5, 6, 7, 8, 9], dtype="<i4")
+        inverse = np.empty_like(permuted)
+        inverse[permuted] = np.arange(10, dtype="<i4")
+        reordered = IHPermutation(
+            path=Path("permuted"), variant="IH1W1024", level=0,
+            level_starts=np.array([0, 10], dtype="<i4"),
+            new_to_old=permuted, old_to_new=inverse,
+        )
+        reordered_records, _, _ = coefficient_locality_records(
+            mesh, reordered, "IH1"
+        )
+        self.assertEqual(reordered_records["rowId"][:4].tolist(), [3, 0, 1, 2])
+        self.assertEqual(reordered_records["rawCoeffReads"][:4].tolist(), [2, 3, 3, 3])
 
 
 if __name__ == "__main__":

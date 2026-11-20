@@ -346,6 +346,65 @@ Matrix Matrix::buildAdaptiveGap
     );
 }
 
+Matrix Matrix::buildOneShotAdaptiveGap
+(
+    const NativeMatrixData& native,
+    OneShotGapExpansionDiagnostics* const diagnostics,
+    LevelSetupTiming* const timing,
+    const bool buildFlatEdges,
+    const bool buildDirectFlatEdges,
+    const bool buildNativeFaceOrderDirectEdges
+)
+{
+    if
+    (
+        native.nCells < 1
+     || native.diag.size() != static_cast<std::size_t>(native.nCells)
+     || native.lowerAddr.size() != native.upperAddr.size()
+     || native.upper.size() != native.upperAddr.size()
+    ) throw std::runtime_error
+      (
+          "invalid native matrix for one-shot adaptive-gap fw packing"
+      );
+
+    const auto scheduleBegin = std::chrono::steady_clock::now();
+    Foam::labelField ownerStarts(native.nCells + 1, 0);
+    for (const Foam::label owner : native.lowerAddr)
+        ++ownerStarts[owner + 1];
+    for (Foam::label cell=0; cell<native.nCells; ++cell)
+        ownerStarts[cell + 1] += ownerStarts[cell];
+    IndexKahnOrdering ordering = makeIndexKahnOrderingOneShotAdaptiveGap
+    (
+        native.nCells, ownerStarts, native.upperAddr, diagnostics
+    );
+    const double scheduleSeconds = elapsed(scheduleBegin);
+    return buildWithOrdering
+    (
+        native,
+        std::move(ordering),
+        scheduleSeconds,
+        timing,
+        buildFlatEdges,
+        buildDirectFlatEdges,
+        buildNativeFaceOrderDirectEdges
+    );
+}
+
+Matrix Matrix::buildFromBenchmarkOrdering
+(
+    const NativeMatrixData& native,
+    IndexKahnOrdering ordering,
+    const double scheduleSeconds,
+    LevelSetupTiming* const timing
+)
+{
+    return buildWithOrdering
+    (
+        native, std::move(ordering), scheduleSeconds, timing,
+        false, false, false
+    );
+}
+
 Matrix Matrix::buildReadyFractionAdaptiveGap
 (
     const NativeMatrixData& native,
@@ -1206,6 +1265,9 @@ void Matrix::smooth
 {
     if (psi.size() != diag_.size() || source.size() != diag_.size())
         throw std::runtime_error("fw smoother field size mismatch");
+    if (colsUseExternalIndexSpace_)
+        throw std::runtime_error
+            ("fw externally mapped columns require smoothMappedRows");
     const auto begin = std::chrono::steady_clock::now();
     for (Foam::label sweep=0; sweep<sweeps; ++sweep)
         for (Foam::label row=0; row<nCells(); ++row)
@@ -1214,6 +1276,70 @@ void Matrix::smooth
             for (Foam::label p=rowStarts_[row]; p<rowStarts_[row + 1]; ++p)
                 value -= coeffs_[p]*psi[cols_[p]];
             psi[row] = value/diag_[row];
+        }
+    if (timing && timing->enabled)
+    {
+        LevelSolveTiming& value = timing->levels.at(level);
+        if (preSmoothing)
+        {
+            add(value.preSmooth, elapsed(begin));
+            value.preSweeps += sweeps;
+        }
+        else
+        {
+            add(value.postSmooth, elapsed(begin));
+            value.postSweeps += sweeps;
+        }
+    }
+}
+
+void Matrix::remapColumnsToExternalIndexSpace
+(
+    const std::vector<Foam::label>& externalOldToNew
+)
+{
+    if (colsUseExternalIndexSpace_)
+        throw std::runtime_error("fw matrix columns already remapped");
+    if (externalOldToNew.size() != diag_.size())
+        throw std::runtime_error("fw external column map size mismatch");
+    for (Foam::label& col : cols_)
+    {
+        if (col < 0 || col >= static_cast<Foam::label>(newToOld_.size()))
+            throw std::runtime_error("fw packed column index out of range");
+        col = externalOldToNew[newToOld_[col]];
+    }
+    colsUseExternalIndexSpace_ = true;
+}
+
+void Matrix::smoothMappedRows
+(
+    Foam::scalarField& psi,
+    const Foam::scalarField& source,
+    const std::vector<Foam::label>& rowIndices,
+    const std::vector<Foam::label>& columnIndices,
+    const Foam::label sweeps,
+    const bool preSmoothing,
+    TimingStats* const timing,
+    const std::size_t level
+) const
+{
+    if (psi.size() != diag_.size() || source.size() != diag_.size())
+        throw std::runtime_error("fw ordered smoother field size mismatch");
+    if
+    (
+        rowIndices.size() != diag_.size()
+     || columnIndices.size() != coeffs_.size()
+    )
+        throw std::runtime_error("fw ordered smoother index maps are invalid");
+    const auto begin = std::chrono::steady_clock::now();
+    for (Foam::label sweep=0; sweep<sweeps; ++sweep)
+        for (Foam::label row=0; row<nCells(); ++row)
+        {
+            const Foam::label outputRow = rowIndices[row];
+            Foam::scalar value = source[outputRow];
+            for (Foam::label p=rowStarts_[row]; p<rowStarts_[row + 1]; ++p)
+                value -= coeffs_[p]*psi[columnIndices[p]];
+            psi[outputRow] = value/diag_[row];
         }
     if (timing && timing->enabled)
     {

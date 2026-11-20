@@ -49,7 +49,8 @@ Solver::Solver
          || controls_.finestSpmvFusion
                 == FinestSpmvFusion::DeltaCorrectionEdgeRows,
             controls_.spmvTraversal
-                == SpmvTraversal::NativeFaceOrderDirectFlatEdgeWise
+                == SpmvTraversal::NativeFaceOrderDirectFlatEdgeWise,
+            controls_.experimentalW5FirstThreeLevels
         },
         timing
     ),
@@ -284,10 +285,11 @@ void Solver::vCycle
                *static_cast<Foam::label>(level - 1),
                 controls_.gamg.maxPreSweeps
             );
-            hierarchy_[level].smooth
+            hierarchy_.smooth
             (
+                level,
                 corrections[level], sources[level], sweeps, true,
-                timing_, level
+                timing_
             );
             if (controls_.gamg.scaleCorrection && level + 2 < nLevels)
             {
@@ -334,10 +336,11 @@ void Solver::vCycle
                *static_cast<Foam::label>(level - 1),
                 controls_.gamg.maxPostSweeps
             );
-            hierarchy_[level].smooth
+            hierarchy_.smooth
             (
+                level,
                 corrections[level], sources[level], sweeps, false,
-                timing_, level
+                timing_
             );
         }
 
@@ -404,9 +407,9 @@ void Solver::vCycle
             );
     }
     else
-        hierarchy_[0].smooth
+        hierarchy_.smooth
         (
-            psi, source, controls_.gamg.nFinestSweeps, false, timing_, 0
+            0, psi, source, controls_.gamg.nFinestSweeps, false, timing_
         );
 
     if (timing_ && timing_->enabled)

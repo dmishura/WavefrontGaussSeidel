@@ -45,6 +45,7 @@ class Matrix
     std::vector<Foam::label> lduOrderDirectEdgeColumns_;
     std::vector<Foam::scalar> lduOrderDirectEdgeCoeffs_;
     std::vector<Foam::label> cols_;
+    bool colsUseExternalIndexSpace_ = false;
     std::vector<Foam::label> faceIds_;
     std::vector<Foam::scalar> coeffs_;
     std::vector<Foam::scalar> diag_;
@@ -123,6 +124,16 @@ public:
         bool buildNativeFaceOrderDirectEdges = false
     );
 
+    static Matrix buildOneShotAdaptiveGap
+    (
+        const NativeMatrixData& native,
+        OneShotGapExpansionDiagnostics* diagnostics = nullptr,
+        LevelSetupTiming* timing = nullptr,
+        bool buildFlatEdges = false,
+        bool buildDirectFlatEdges = false,
+        bool buildNativeFaceOrderDirectEdges = false
+    );
+
     static Matrix buildReadyFractionAdaptiveGap
     (
         const NativeMatrixData& native,
@@ -132,6 +143,16 @@ public:
         bool buildFlatEdges = false,
         bool buildDirectFlatEdges = false,
         bool buildNativeFaceOrderDirectEdges = false
+    );
+
+    // Benchmark-only packing entry point for externally constructed orderings.
+    // This does not alter any production scheduling path.
+    static Matrix buildFromBenchmarkOrdering
+    (
+        const NativeMatrixData& native,
+        IndexKahnOrdering ordering,
+        double scheduleSeconds,
+        LevelSetupTiming* timing = nullptr
     );
 
     static Matrix buildSliced
@@ -236,6 +257,10 @@ public:
         return lduOrderDirectEdgeCoeffs_;
     }
     const std::vector<Foam::label>& cols() const noexcept { return cols_; }
+    void remapColumnsToExternalIndexSpace
+    (
+        const std::vector<Foam::label>& externalOldToNew
+    );
     const std::vector<Foam::label>& faceIds() const noexcept
     {
         return faceIds_;
@@ -359,6 +384,21 @@ public:
         const Foam::scalarField& source,
         Foam::label sweeps,
         bool preSmoothing,
+        TimingStats* timing = nullptr,
+        std::size_t level = 0
+    ) const;
+
+    // Execute these packed rows in their stored order while fields and
+    // precomputed columns use the caller's cell-index space. Row and column
+    // mappings are prepared outside the smoother loop.
+    void smoothMappedRows
+    (
+        Foam::scalarField& psi,
+        const Foam::scalarField& source,
+        const std::vector<Foam::label>& rowIndices,
+        const std::vector<Foam::label>& columnIndices,
+        const Foam::label sweeps,
+        const bool preSmoothing,
         TimingStats* timing = nullptr,
         std::size_t level = 0
     ) const;

@@ -22,6 +22,19 @@
 
 namespace smootherTest::gamg
 {
+namespace
+{
+GaussSeidelWorkspaceObserver gaussSeidelWorkspaceObserver = nullptr;
+}
+
+void setGaussSeidelWorkspaceObserver
+(
+    const GaussSeidelWorkspaceObserver observer
+) noexcept
+{
+    gaussSeidelWorkspaceObserver = observer;
+}
+
 #if defined(__GNUC__)
 __attribute__((noinline))
 #endif
@@ -296,27 +309,18 @@ void prolongField
         );
 }
 
-void gaussSeidelSmooth
+namespace
+{
+
+void gaussSeidelSweeps
 (
     Foam::scalarField& psi,
     const GAMGMatrix& matrix,
     const Foam::scalarField& source,
     const Foam::label nSweeps,
-    GAMGTimingStats* const timing,
-    const std::size_t level
+    Foam::scalarField& bPrime
 )
 {
-    if
-    (
-        psi.size() != static_cast<std::size_t>(matrix.nCells())
-     || source.size() != psi.size()
-    )
-        throw std::runtime_error("GAMG smoother field size mismatch");
-
-    const auto begin = timing && timing->enabled()
-        ? std::chrono::steady_clock::now()
-        : std::chrono::steady_clock::time_point{};
-    Foam::scalarField bPrime(psi.size());
     const Foam::labelField& starts = matrix.ownerStartAddr();
     for (Foam::label sweep=0; sweep<nSweeps; ++sweep)
     {
@@ -332,6 +336,16 @@ void gaussSeidelSmooth
             psi[cell] = value;
         }
     }
+}
+
+void recordGsTiming
+(
+    GAMGTimingStats* const timing,
+    const std::size_t level,
+    const Foam::label nSweeps,
+    const std::chrono::steady_clock::time_point begin
+)
+{
     if (timing && timing->enabled())
         timing->recordSmoothing
         (
@@ -342,6 +356,65 @@ void gaussSeidelSmooth
                 std::chrono::steady_clock::now() - begin
             ).count()
         );
+}
+
+void validateGsFields
+(
+    const Foam::scalarField& psi,
+    const GAMGMatrix& matrix,
+    const Foam::scalarField& source
+)
+{
+    if
+    (
+        psi.size() != static_cast<std::size_t>(matrix.nCells())
+     || source.size() != psi.size()
+    )
+        throw std::runtime_error("GAMG smoother field size mismatch");
+}
+
+} // namespace
+
+void gaussSeidelSmooth
+(
+    Foam::scalarField& psi,
+    const GAMGMatrix& matrix,
+    const Foam::scalarField& source,
+    const Foam::label nSweeps,
+    GAMGTimingStats* const timing,
+    const std::size_t level
+)
+{
+    validateGsFields(psi, matrix, source);
+    const auto begin = timing && timing->enabled()
+        ? std::chrono::steady_clock::now()
+        : std::chrono::steady_clock::time_point{};
+    Foam::scalarField& bPrime = matrix.work(psi.size());
+    if (gaussSeidelWorkspaceObserver)
+        gaussSeidelWorkspaceObserver(bPrime.data(), bPrime.size());
+    gaussSeidelSweeps(psi, matrix, source, nSweeps, bPrime);
+    recordGsTiming(timing, level, nSweeps, begin);
+}
+
+void gaussSeidelSmoothLocalWorkspace
+(
+    Foam::scalarField& psi,
+    const GAMGMatrix& matrix,
+    const Foam::scalarField& source,
+    const Foam::label nSweeps,
+    GAMGTimingStats* const timing,
+    const std::size_t level
+)
+{
+    validateGsFields(psi, matrix, source);
+    const auto begin = timing && timing->enabled()
+        ? std::chrono::steady_clock::now()
+        : std::chrono::steady_clock::time_point{};
+    Foam::scalarField bPrime(psi.size());
+    if (gaussSeidelWorkspaceObserver)
+        gaussSeidelWorkspaceObserver(bPrime.data(), bPrime.size());
+    gaussSeidelSweeps(psi, matrix, source, nSweeps, bPrime);
+    recordGsTiming(timing, level, nSweeps, begin);
 }
 
 void scaleCorrection

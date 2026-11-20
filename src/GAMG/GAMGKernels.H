@@ -123,6 +123,26 @@ void gaussSeidelSmooth
     std::size_t level = 0
 );
 
+// Diagnostic reference retaining the historical per-call local bPrime.
+// gaussSeidelSmooth() matches OpenFOAM's matrix-owned work(size) lifecycle.
+void gaussSeidelSmoothLocalWorkspace
+(
+    Foam::scalarField& psi,
+    const GAMGMatrix& matrix,
+    const Foam::scalarField& source,
+    Foam::label nSweeps,
+    GAMGTimingStats* timing = nullptr,
+    std::size_t level = 0
+);
+
+// Optional test/diagnostic hook. When unset, smoother behavior is unchanged.
+using GaussSeidelWorkspaceObserver =
+    void (*)(const Foam::scalar*, std::size_t);
+void setGaussSeidelWorkspaceObserver
+(
+    GaussSeidelWorkspaceObserver observer
+) noexcept;
+
 void scaleCorrection
 (
     Foam::scalarField& field,

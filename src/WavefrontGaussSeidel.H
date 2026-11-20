@@ -55,6 +55,42 @@ struct AdaptiveReadyChunkDiagnostic
     Foam::label largestGap = 0;
 };
 
+struct OneShotGapChunkDiagnostic
+{
+    Foam::label readySize = 0;
+    Foam::label maxWidthBefore = 0;
+    Foam::label chosenCut = 0;
+    Foam::label largestGap = 0;
+    Foam::label processedCellsBefore = 0;
+    Foam::label eligibleSample = 0;
+    Foam::label upperEdgeCountAfter = 0;
+    bool observationStarted = false;
+    bool eligible = false;
+    bool sampled = false;
+    bool upperEdge = false;
+    bool decisionAfterChunk = false;
+    Foam::label maxWidthAfter = 0;
+};
+
+struct OneShotGapExpansionDiagnostics
+{
+    bool firstEligibleSeen = false;
+    Foam::label firstEligibleChunk = -1;
+    Foam::label processedCellsBeforeFirstEligible = 0;
+    Foam::label readySizeBeforeFirstEligible = 0;
+    Foam::label eligibleSamples = 0;
+    Foam::label upperEdgeCount = 0;
+    bool decisionMade = false;
+    bool expanded = false;
+    Foam::label decisionChunk = -1;
+    Foam::label processedCellsAtDecision = 0;
+    Foam::label readySizeBeforeDecision = 0;
+    Foam::label switchChunk = -1;
+    Foam::label finalMaxWidth = 2048;
+    std::uint64_t permutationHash = 0;
+    std::vector<OneShotGapChunkDiagnostic> chunks;
+};
+
 // Diagnostic-only counters collected directly in the ordinary bounded IH1W
 // successor-release path.  A negative head value means that ready was empty.
 struct ReleaseImpactChunkDiagnostic
@@ -125,6 +161,17 @@ IndexKahnOrdering makeIndexKahnOrderingAdaptiveGap
     Foam::label minWidth,
     Foam::label targetWidth,
     Foam::label maxWidth
+);
+
+// Experimental one-shot W5: starts as W4_B and can expand once to 8192
+// after observing sustained upper-edge selections from the first strict
+// full-range ready chunk. Production W4 is intentionally unchanged.
+IndexKahnOrdering makeIndexKahnOrderingOneShotAdaptiveGap
+(
+    Foam::label nCells,
+    const Foam::labelField& ownerStarts,
+    const Foam::labelField& upperAddr,
+    OneShotGapExpansionDiagnostics* diagnostics = nullptr
 );
 
 // IH1W5: incremental IH1W ready-set semantics with target width derived from
@@ -268,6 +315,20 @@ void serialGatherSmooth
     Foam::scalarField& psi,
     const Foam::scalarField& source,
     const WavefrontSchedule& schedule,
+    Foam::label nSweeps
+);
+
+// OpenFOAM-style bPrime scatter over an existing natural-psi IH1 packing.
+// workspace is row-indexed and must be zero-initialized before its first use;
+// every row slot is cleared as it is consumed, so it is ready for reuse after
+// each complete sweep without a full-array reset.
+void serialBPrimeSmooth
+(
+    Foam::scalarField& psi,
+    const Foam::scalarField& source,
+    const WavefrontSchedule& schedule,
+    const Foam::lduMatrix& matrix,
+    std::vector<Foam::scalar>& workspace,
     Foam::label nSweeps
 );
 
