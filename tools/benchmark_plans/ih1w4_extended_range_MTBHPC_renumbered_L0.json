@@ -1,0 +1,24 @@
+{
+  "executable": "build-intelm2/gamg_level_bench",
+  "isolation": "series",
+  "output": "benchmark-results/w4-extended-maxwidth/MTBHPC_renumbered_L0",
+  "prefix": ["taskset", "-c", "2"],
+  "env": {"OMP_NUM_THREADS": "1"},
+  "common_args": [
+    "--gamg_mesh_name=MTBHPC_renumbered",
+    "--gamg_ih1w4_extended_range",
+    "--gamg_explicit_thp"
+  ],
+  "meshes": [{
+    "name": "MTBHPC_renumbered_L0",
+    "path": "build-intelm2/all-mesh-data/MTBHPC_renumbered/polyMesh"
+  }],
+  "solvers": [
+    {"name": "W4_B", "benchmark": "GAMGLevel/MTBHPC_renumbered/L00/IH1W4_B/GS/min_time:0.050"},
+    {"name": "W4_EXT4K", "benchmark": "GAMGLevel/MTBHPC_renumbered/L00/IH1W4_EXT4K/GS/min_time:0.050"},
+    {"name": "W4_EXT8K", "benchmark": "GAMGLevel/MTBHPC_renumbered/L00/IH1W4_EXT8K/GS/min_time:0.050"}
+  ],
+  "repetitions": 15,
+  "timeout_seconds": 1800,
+  "random_seed": 439041101
+}

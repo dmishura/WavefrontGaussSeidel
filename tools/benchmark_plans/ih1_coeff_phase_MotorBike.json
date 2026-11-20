@@ -1,0 +1,32 @@
+{
+  "executable": "build-intelm2/gamg_level_bench",
+  "isolation": "series",
+  "output": "benchmark-results/ih1-coeff-phase/MotorBike",
+  "prefix": ["taskset", "-c", "2"],
+  "env": {"OMP_NUM_THREADS": "1"},
+  "common_args": [
+    "--gamg_mesh_name=MotorBike",
+    "--gamg_coeff_phase_sweep",
+    "--gamg_explicit_thp"
+  ],
+  "meshes": [
+    {
+      "name": "MotorBike",
+      "path": "build-intelm2/mesh-data/MTB_example_polyMesh"
+    }
+  ],
+  "solvers": [
+    {"name": "Production", "benchmark": "GAMGCoeffPhase/MotorBike/L00/Production/min_time:0.050"},
+    {"name": "Offset0", "benchmark": "GAMGCoeffPhase/MotorBike/L00/Offset0/min_time:0.050"},
+    {"name": "Offset1", "benchmark": "GAMGCoeffPhase/MotorBike/L00/Offset1/min_time:0.050"},
+    {"name": "Offset2", "benchmark": "GAMGCoeffPhase/MotorBike/L00/Offset2/min_time:0.050"},
+    {"name": "Offset3", "benchmark": "GAMGCoeffPhase/MotorBike/L00/Offset3/min_time:0.050"},
+    {"name": "Offset4", "benchmark": "GAMGCoeffPhase/MotorBike/L00/Offset4/min_time:0.050"},
+    {"name": "Offset5", "benchmark": "GAMGCoeffPhase/MotorBike/L00/Offset5/min_time:0.050"},
+    {"name": "Offset6", "benchmark": "GAMGCoeffPhase/MotorBike/L00/Offset6/min_time:0.050"},
+    {"name": "Offset7", "benchmark": "GAMGCoeffPhase/MotorBike/L00/Offset7/min_time:0.050"}
+  ],
+  "repetitions": 15,
+  "timeout_seconds": 900,
+  "random_seed": 439041101
+}

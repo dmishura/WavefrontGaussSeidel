@@ -1,0 +1,318 @@
+{
+  "executable": "build-intelm2/gamg_level_bench",
+  "isolation": "series",
+  "output": "benchmark-results/ih1w5-hierarchy/AHBody_original",
+  "prefix": [
+    "taskset",
+    "-c",
+    "2"
+  ],
+  "env": {
+    "OMP_NUM_THREADS": "1"
+  },
+  "common_args": [
+    "--gamg_mesh_name=AHBody_original",
+    "--gamg_ih1w5_hierarchy",
+    "--gamg_ih1w5_hierarchy_trace_dir=benchmark-results/ih1w5-hierarchy/AHBody_original/diagnostics",
+    "--gamg_explicit_thp"
+  ],
+  "meshes": [
+    {
+      "name": "AHBody_original_hierarchy",
+      "path": "build-intelm2/all-mesh-data/AHBody_original/polyMesh"
+    }
+  ],
+  "solvers": [
+    {
+      "name": "L00_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L00/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L00_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L00/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L00_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L00/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L00_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L00/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L01_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L01/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L01_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L01/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L01_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L01/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L01_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L01/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L02_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L02/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L02_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L02/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L02_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L02/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L02_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L02/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L03_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L03/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L03_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L03/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L03_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L03/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L03_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L03/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L04_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L04/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L04_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L04/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L04_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L04/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L04_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L04/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L05_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L05/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L05_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L05/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L05_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L05/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L05_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L05/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L06_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L06/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L06_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L06/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L06_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L06/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L06_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L06/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L07_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L07/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L07_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L07/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L07_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L07/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L07_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L07/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L08_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L08/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L08_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L08/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L08_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L08/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L08_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L08/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L09_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L09/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L09_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L09/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L09_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L09/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L09_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L09/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L10_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L10/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L10_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L10/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L10_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L10/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L10_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L10/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L11_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L11/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L11_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L11/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L11_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L11/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L11_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L11/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L12_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L12/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L12_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L12/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L12_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L12/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L12_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L12/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L13_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L13/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L13_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L13/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L13_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L13/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L13_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L13/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L14_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L14/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L14_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L14/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L14_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L14/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L14_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L14/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L15_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L15/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L15_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L15/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L15_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L15/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L15_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L15/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L16_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L16/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L16_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L16/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L16_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L16/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L16_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L16/W5/GS/min_time:0.050"
+    },
+    {
+      "name": "L17_GS",
+      "benchmark": "GAMGLevel/AHBody_original/L17/A_LDU/GS/min_time:0.050"
+    },
+    {
+      "name": "L17_W4_B",
+      "benchmark": "GAMGLevel/AHBody_original/L17/W4_B/GS/min_time:0.050"
+    },
+    {
+      "name": "L17_W4_EXT8K",
+      "benchmark": "GAMGLevel/AHBody_original/L17/W4_EXT8K/GS/min_time:0.050"
+    },
+    {
+      "name": "L17_W5",
+      "benchmark": "GAMGLevel/AHBody_original/L17/W5/GS/min_time:0.050"
+    }
+  ],
+  "repetitions": 15,
+  "timeout_seconds": 3600,
+  "random_seed": 439041101
+}

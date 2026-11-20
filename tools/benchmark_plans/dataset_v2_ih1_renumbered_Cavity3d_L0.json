@@ -1,0 +1,27 @@
+{
+  "executable": "/tmp/wgs-datasetv2-stage1-build/gamg_level_bench",
+  "isolation": "series",
+  "output": "/home/dmishura/WavefrontGaussSeidel/benchmark-results/dataset-v2-ih1-renumbered-stage1-no-packed/Cavity3d_renumbered_L0",
+  "prefix": ["taskset", "-c", "2"],
+  "env": {"OMP_NUM_THREADS": "1", "LD_LIBRARY_PATH": "/tmp/wgs-datasetv2-stage1-build/lib"},
+  "common_args": [
+    "--gamg_mesh_name=Cavity3d_renumbered",
+    "--gamg_ih1_natural_progression_no_packed",
+    "--gamg_ih1_natural_progression_report=/home/dmishura/WavefrontGaussSeidel/benchmark-results/dataset-v2-ih1-renumbered-stage1-no-packed/Cavity3d_renumbered_L0/metadata.csv",
+    "--gamg_explicit_thp"
+  ],
+  "meshes": [{
+    "name": "Cavity3d_renumbered_L0",
+    "path": "/home/dmishura/WavefrontGaussSeidel/build-intelm2/all-mesh-data/Cavity3d_renumbered/polyMesh"
+  }],
+  "solvers": [
+    {"name": "GS-natural-psi", "benchmark": "GAMGLevel/Cavity3d_renumbered/L00/GS_natural_psi/min_time:0.050"},
+    {"name": "Original-IH1-natural-psi", "benchmark": "GAMGLevel/Cavity3d_renumbered/L00/Original_IH1_natural_psi/min_time:0.050"},
+    {"name": "W1024-natural-psi", "benchmark": "GAMGLevel/Cavity3d_renumbered/L00/IH1W1024_natural_psi/min_time:0.050"},
+    {"name": "W4_B-natural-psi", "benchmark": "GAMGLevel/Cavity3d_renumbered/L00/IH1W4_B_natural_psi/min_time:0.050"},
+    {"name": "W5-natural-psi", "benchmark": "GAMGLevel/Cavity3d_renumbered/L00/IH1W5_oneshot_natural_psi/min_time:0.050"}
+  ],
+  "repetitions": 15,
+  "timeout_seconds": 7200,
+  "random_seed": 271828183
+}

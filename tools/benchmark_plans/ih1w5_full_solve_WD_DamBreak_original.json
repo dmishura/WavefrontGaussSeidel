@@ -1,0 +1,35 @@
+{
+  "executable": "build-intelm2/gamg_level_bench",
+  "isolation": "series",
+  "output": "benchmark-results/ih1w5-fw-full-solve-v2/WD_DamBreak_original",
+  "prefix": ["taskset", "-c", "2"],
+  "env": {"OMP_NUM_THREADS": "1"},
+  "repetitions": 15,
+  "random_seed": 138038894,
+  "common_args": [
+    "--gamg_mesh_name=WD_DamBreak_original",
+    "--gamg_ih1w5_full_solve",
+    "--gamg_ih1w5_full_solve_diagnostics=benchmark-results/ih1w5-fw-full-solve-v2/WD_DamBreak_original/diagnostics",
+    "--gamg_explicit_thp"
+  ],
+  "meshes": [
+    {
+      "name": "WD_DamBreak_original_full_solve",
+      "path": "build-intelm2/all-mesh-data/WD_DamBreak_original/polyMesh"
+    }
+  ],
+  "solvers": [
+    {
+      "name": "BaselineGAMG_GS",
+      "benchmark": "FullSolve/WD_DamBreak_original/A_BaselineGAMG_GS/min_time:0.050/real_time"
+    },
+    {
+      "name": "fwGAMG_GS",
+      "benchmark": "FullSolve/WD_DamBreak_original/B_fwGAMG_GS/min_time:0.050/real_time"
+    },
+    {
+      "name": "fwGAMG_W5_L0_L2",
+      "benchmark": "FullSolve/WD_DamBreak_original/C_fwGAMG_W5_L0_L2/min_time:0.050/real_time"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "executable": "build-intelm2/gamg_level_bench",
+  "isolation": "series",
+  "output": "benchmark-results/ih1w4-width-selection/MotorBike_L0",
+  "prefix": ["taskset", "-c", "2"],
+  "env": {"OMP_NUM_THREADS": "1"},
+  "common_args": [
+    "--gamg_mesh_name=motorBike",
+    "--gamg_ih1w4_width_comparison=IH1W4_A",
+    "--gamg_explicit_thp"
+  ],
+  "meshes": [{
+    "name": "motorBike_L0",
+    "path": "build-intelm2/all-mesh-data/MotorBike/MTB_example_polyMesh"
+  }],
+  "solvers": [
+    {"name": "GS", "benchmark": "GAMGLevel/motorBike/L00/A_LDU/GS/min_time:0.050"},
+    {"name": "W768", "benchmark": "GAMGLevel/motorBike/L00/IH1W768/GS/min_time:0.050"},
+    {"name": "W1024", "benchmark": "GAMGLevel/motorBike/L00/IH1W1024/GS/min_time:0.050"},
+    {"name": "W1280", "benchmark": "GAMGLevel/motorBike/L00/IH1W1280/GS/min_time:0.050"},
+    {"name": "W1536", "benchmark": "GAMGLevel/motorBike/L00/IH1W1536/GS/min_time:0.050"},
+    {"name": "W1792", "benchmark": "GAMGLevel/motorBike/L00/IH1W1792/GS/min_time:0.050"},
+    {"name": "W2048", "benchmark": "GAMGLevel/motorBike/L00/IH1W2048/GS/min_time:0.050"},
+    {"name": "W2560", "benchmark": "GAMGLevel/motorBike/L00/IH1W2560/GS/min_time:0.050"},
+    {"name": "W3072", "benchmark": "GAMGLevel/motorBike/L00/IH1W3072/GS/min_time:0.050"},
+    {"name": "W4096", "benchmark": "GAMGLevel/motorBike/L00/IH1W4096/GS/min_time:0.050"},
+    {"name": "W4_A", "benchmark": "GAMGLevel/motorBike/L00/IH1W4_A/GS/min_time:0.050"}
+  ],
+  "repetitions": 15,
+  "timeout_seconds": 1800,
+  "random_seed": 439041101
+}
