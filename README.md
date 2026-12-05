@@ -61,6 +61,71 @@ Overall, the sequential results suggest three partially independent performance 
 
 Across most tested meshes, packing dominates the single-thread speedup, while Index-Kahn preserves that performance and provides the structure required for parallel execution.
 
+## Mesh Tomography: GS indirect-access non-locality
+
+`tools/visualize_ih1_locality.py` writes two kinds of XY, XZ and YZ maps in
+physical mesh space. The renumbering map colors each original physical cell by
+its new position in the GS cell order, from first to last. The locality maps
+show per-cell sums of non-sequential index jumps in the indirect neighbour
+access stream. Neighbour indices come from `uPtr[facei]`; that same sequence
+addresses `psiPtr` in gather and `bPrimePtr` in scatter, so one locality map
+describes the index pattern for both arrays. It measures address-index
+non-locality, not cache misses or operation counts.
+
+For each cell row, neighbours retain the actual packed order: incoming faces
+first, then outgoing faces, with face ID order preserved within each group.
+Indices refer to original physical cells. A transition contributes `abs(Δ)`
+when `abs(Δ) > 1`; adjacent and repeated indices contribute zero. The maps
+include transitions between consecutive non-empty rows. Natural GS and the
+supplied permuted order share a linear P99 scale within each case. Pass
+`--normalization shared` to use one scale across multiple cases. Output is
+written below the mesh and permutation-level directory.
+
+Numbering has two map types. `{variant}_numbering.png` shows the global
+gradient over the complete GS sweep. The additional
+`{variant}_numbering_cyclic_P{P}.png` maps repeat that same blue-to-yellow
+gradient every `P` new cell IDs, exposing the local order within each period.
+By default, the visualizer writes periods 64, 256, 1024 and 4096. Override
+them with `--cyclic-periods 128,512`; each value must be at least 2. Cyclic
+maps include a fixed colormap legend labelled from `0` to `P-1` and identify
+those endpoints as cells within the period.
+
+### Generate MotorBike locality images
+
+Fetch and unpack the mesh, then export cell centres with the project utility:
+
+```bash
+python3 meshes/fetch_mesh.py MTB_example
+mkdir -p /tmp/motorbike-locality
+tar -xzf meshes/MTB_example_polyMesh.tgz -C /tmp/motorbike-locality
+cmake --build build-cmake --target mesh_centres_export -j 4
+build-cmake/mesh_centres_export \
+    /tmp/motorbike-locality/MTB_example_polyMesh \
+    /tmp/motorbike-locality/MotorBike.ihcentres
+```
+
+Run the visualizer with a v2 IH1 permutation and write the maps to a separate
+output directory:
+
+```bash
+python3 tools/visualize_ih1_locality.py \
+    --mesh MotorBike=/tmp/motorbike-locality/MTB_example_polyMesh \
+    --permutation MotorBike=analysis-results/face-structural/generated/MotorBike/MotorBike/IH1W1024.ihperm \
+    --centroids MotorBike=/tmp/motorbike-locality/MotorBike.ihcentres \
+    --output-dir analysis-results/ih1-locality/motorbike-psi-jumps
+```
+
+This writes `IH1W1024_numbering.png`,
+`IH1W1024_numbering_cyclic_P64.png`,
+`IH1W1024_numbering_cyclic_P256.png`,
+`IH1W1024_numbering_cyclic_P1024.png`,
+`IH1W1024_numbering_cyclic_P4096.png`,
+`naturalGS_psiTotalJump_read.png`, and
+`IH1permuted_psiTotalJump_read.png` under
+`motorbike-psi-jumps/MotorBike/L0/`. The two locality maps use one shared
+scale. Use another `NAME=PATH` triplet to visualize a different mesh or
+permutation. The permutation must include `levelStarts` (v2 format).
+
 ## Test meshes
 
 The benchmark meshes used by this project are published in the dedicated
